@@ -806,6 +806,20 @@ int main(int argc, char** argv) {
         std::atomic<uint32_t> created_count{0};
         std::atomic<uint32_t> failed_count{0};
 
+        // Initial balance so every test account can send kTxsPerAccount transfers.
+        // Transfer amounts (1..10, random counterparties among all accounts) cancel out
+        // across accounts, so net drift is ~sqrt(N)*3 (tiny). Gas is NOT returned to
+        // anyone, so it is the real cost:
+        //   gas per tx = kTransferGas(21000) + KV gas for 12B key + 1KB value
+        //              = 21000 + ceil(1036/32)=33 slots * 20000 = 681000, gas_price = 1.
+        const uint64_t kTxsPerAccount = 10000000ULL;  // 1000W
+        const uint64_t kGasPerTx = 21000ULL + 33ULL * 20000ULL;
+        const uint64_t kAmountDriftBuffer = 1000000ULL;  // >> expected ~1e4 net amount drift
+        const uint64_t kInitialAccountBalance = kTxsPerAccount * kGasPerTx + kAmountDriftBuffer;
+        std::cout << "  Initial balance per account: " << kInitialAccountBalance
+                  << " (supports " << kTxsPerAccount << " txs), funders must hold >= "
+                  << kInitialAccountBalance * (uint64_t)kAccountCount << std::endl;
+
         // Limit thread count to number of funded accounts to avoid nonce collisions.
         // Each funder must be used by exactly one thread.
         // g_prikeys is padded with copies of g_prikeys[0] up to kImmutablePoolSize,
@@ -860,7 +874,7 @@ int main(int argc, char** argv) {
                     test_addrs[i],
                     "",
                     "",
-                    1000000000,  // Initial balance
+                    kInitialAccountBalance,
                     210000,
                     1,
                     shardnum);
@@ -977,7 +991,22 @@ int main(int argc, char** argv) {
                         for (uint32_t k = 0; k < batch_indices.size(); ++k) {
                             uint32_t idx = batch_indices[k];
                             const std::string& hex_addr = batch_addrs[k];
+                            bool funded = false;
                             if (batch_res["accounts"].contains(hex_addr)) {
+                                auto& acc = batch_res["accounts"][hex_addr];
+                                // An account can exist on chain with balance 0 (created
+                                // by some other tx); only treat it as ready once the
+                                // funding transfer has actually landed.
+                                if (acc.contains("balance") && acc["balance"].is_string()) {
+                                    uint64_t bal = 0;
+                                    auto bs = acc["balance"].get<std::string>();
+                                    std::from_chars(bs.data(), bs.data() + bs.size(), bal);
+                                    funded = bal > 0;
+                                } else {
+                                    funded = true;  // no balance field: keep old behaviour
+                                }
+                            }
+                            if (funded) {
                                 auto& acc = batch_res["accounts"][hex_addr];
                                 int64_t nonce = 0;
                                 if (acc.contains("nonce")) {
@@ -1149,7 +1178,7 @@ int main(int argc, char** argv) {
                     ++prikey_with_nonce[from_addr],
                     from_prikey,
                     to_addr,
-                    kv_key, kv_value, amount, 210000, 1, shardnum);
+                    kv_key, kv_value, amount, 700000, 1, shardnum);  // gas_limit >= 681000 (21000 + KV gas)
 
                 if (!tx_msg_ptr) {
                     --prikey_with_nonce[from_addr];
