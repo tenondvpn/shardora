@@ -252,6 +252,51 @@ class QcItem : public ::google::protobuf::Message /* @@protoc_insertion_point(cl
   ::std::string* release_view_block_hash();
   void set_allocated_view_block_hash(::std::string* view_block_hash);
 
+  // optional bytes pq_suite = 11;
+  bool has_pq_suite() const;
+  void clear_pq_suite();
+  static const int kPqSuiteFieldNumber = 11;
+  const ::std::string& pq_suite() const;
+  void set_pq_suite(const ::std::string& value);
+  #if LANG_CXX11
+  void set_pq_suite(::std::string&& value);
+  #endif
+  void set_pq_suite(const char* value);
+  void set_pq_suite(const void* value, size_t size);
+  ::std::string* mutable_pq_suite();
+  ::std::string* release_pq_suite();
+  void set_allocated_pq_suite(::std::string* pq_suite);
+
+  // optional bytes pq_signers = 12;
+  bool has_pq_signers() const;
+  void clear_pq_signers();
+  static const int kPqSignersFieldNumber = 12;
+  const ::std::string& pq_signers() const;
+  void set_pq_signers(const ::std::string& value);
+  #if LANG_CXX11
+  void set_pq_signers(::std::string&& value);
+  #endif
+  void set_pq_signers(const char* value);
+  void set_pq_signers(const void* value, size_t size);
+  ::std::string* mutable_pq_signers();
+  ::std::string* release_pq_signers();
+  void set_allocated_pq_signers(::std::string* pq_signers);
+
+  // optional bytes pq_proof = 13;
+  bool has_pq_proof() const;
+  void clear_pq_proof();
+  static const int kPqProofFieldNumber = 13;
+  const ::std::string& pq_proof() const;
+  void set_pq_proof(const ::std::string& value);
+  #if LANG_CXX11
+  void set_pq_proof(::std::string&& value);
+  #endif
+  void set_pq_proof(const char* value);
+  void set_pq_proof(const void* value, size_t size);
+  ::std::string* mutable_pq_proof();
+  ::std::string* release_pq_proof();
+  void set_allocated_pq_proof(::std::string* pq_proof);
+
   // optional uint64 view = 4;
   bool has_view() const;
   void clear_view();
@@ -287,6 +332,13 @@ class QcItem : public ::google::protobuf::Message /* @@protoc_insertion_point(cl
   ::google::protobuf::uint64 tm_height() const;
   void set_tm_height(::google::protobuf::uint64 value);
 
+  // optional uint64 pq_slot_epoch = 14;
+  bool has_pq_slot_epoch() const;
+  void clear_pq_slot_epoch();
+  static const int kPqSlotEpochFieldNumber = 14;
+  ::google::protobuf::uint64 pq_slot_epoch() const;
+  void set_pq_slot_epoch(::google::protobuf::uint64 value);
+
   // optional uint32 pool_index = 9;
   bool has_pool_index() const;
   void clear_pool_index();
@@ -316,6 +368,14 @@ class QcItem : public ::google::protobuf::Message /* @@protoc_insertion_point(cl
   void clear_has_pool_index();
   void set_has_tm_height();
   void clear_has_tm_height();
+  void set_has_pq_suite();
+  void clear_has_pq_suite();
+  void set_has_pq_signers();
+  void clear_has_pq_signers();
+  void set_has_pq_proof();
+  void clear_has_pq_proof();
+  void set_has_pq_slot_epoch();
+  void clear_has_pq_slot_epoch();
 
   ::google::protobuf::internal::InternalMetadataWithArena _internal_metadata_;
   ::google::protobuf::internal::HasBits<1> _has_bits_;
@@ -324,11 +384,15 @@ class QcItem : public ::google::protobuf::Message /* @@protoc_insertion_point(cl
   ::google::protobuf::internal::ArenaStringPtr sign_y_;
   ::google::protobuf::internal::ArenaStringPtr sign_z_;
   ::google::protobuf::internal::ArenaStringPtr view_block_hash_;
+  ::google::protobuf::internal::ArenaStringPtr pq_suite_;
+  ::google::protobuf::internal::ArenaStringPtr pq_signers_;
+  ::google::protobuf::internal::ArenaStringPtr pq_proof_;
   ::google::protobuf::uint64 view_;
   ::google::protobuf::uint64 elect_height_;
   ::google::protobuf::uint32 leader_idx_;
   ::google::protobuf::uint32 network_id_;
   ::google::protobuf::uint64 tm_height_;
+  ::google::protobuf::uint64 pq_slot_epoch_;
   ::google::protobuf::uint32 pool_index_;
   friend struct ::protobuf_protos_2fview_5fblock_2eproto::TableStruct;
 };
@@ -2049,13 +2113,13 @@ inline void QcItem::set_allocated_sign_z(::std::string* sign_z) {
 
 // optional uint64 view = 4;
 inline bool QcItem::has_view() const {
-  return (_has_bits_[0] & 0x00000010u) != 0;
+  return (_has_bits_[0] & 0x00000080u) != 0;
 }
 inline void QcItem::set_has_view() {
-  _has_bits_[0] |= 0x00000010u;
+  _has_bits_[0] |= 0x00000080u;
 }
 inline void QcItem::clear_has_view() {
-  _has_bits_[0] &= ~0x00000010u;
+  _has_bits_[0] &= ~0x00000080u;
 }
 inline void QcItem::clear_view() {
   view_ = GOOGLE_ULONGLONG(0);
@@ -2139,13 +2203,13 @@ inline void QcItem::set_allocated_view_block_hash(::std::string* view_block_hash
 
 // optional uint64 elect_height = 6;
 inline bool QcItem::has_elect_height() const {
-  return (_has_bits_[0] & 0x00000020u) != 0;
+  return (_has_bits_[0] & 0x00000100u) != 0;
 }
 inline void QcItem::set_has_elect_height() {
-  _has_bits_[0] |= 0x00000020u;
+  _has_bits_[0] |= 0x00000100u;
 }
 inline void QcItem::clear_has_elect_height() {
-  _has_bits_[0] &= ~0x00000020u;
+  _has_bits_[0] &= ~0x00000100u;
 }
 inline void QcItem::clear_elect_height() {
   elect_height_ = GOOGLE_ULONGLONG(0);
@@ -2163,13 +2227,13 @@ inline void QcItem::set_elect_height(::google::protobuf::uint64 value) {
 
 // optional uint32 leader_idx = 7;
 inline bool QcItem::has_leader_idx() const {
-  return (_has_bits_[0] & 0x00000040u) != 0;
+  return (_has_bits_[0] & 0x00000200u) != 0;
 }
 inline void QcItem::set_has_leader_idx() {
-  _has_bits_[0] |= 0x00000040u;
+  _has_bits_[0] |= 0x00000200u;
 }
 inline void QcItem::clear_has_leader_idx() {
-  _has_bits_[0] &= ~0x00000040u;
+  _has_bits_[0] &= ~0x00000200u;
 }
 inline void QcItem::clear_leader_idx() {
   leader_idx_ = 0u;
@@ -2187,13 +2251,13 @@ inline void QcItem::set_leader_idx(::google::protobuf::uint32 value) {
 
 // optional uint32 network_id = 8;
 inline bool QcItem::has_network_id() const {
-  return (_has_bits_[0] & 0x00000080u) != 0;
+  return (_has_bits_[0] & 0x00000400u) != 0;
 }
 inline void QcItem::set_has_network_id() {
-  _has_bits_[0] |= 0x00000080u;
+  _has_bits_[0] |= 0x00000400u;
 }
 inline void QcItem::clear_has_network_id() {
-  _has_bits_[0] &= ~0x00000080u;
+  _has_bits_[0] &= ~0x00000400u;
 }
 inline void QcItem::clear_network_id() {
   network_id_ = 0u;
@@ -2211,13 +2275,13 @@ inline void QcItem::set_network_id(::google::protobuf::uint32 value) {
 
 // optional uint32 pool_index = 9;
 inline bool QcItem::has_pool_index() const {
-  return (_has_bits_[0] & 0x00000200u) != 0;
+  return (_has_bits_[0] & 0x00002000u) != 0;
 }
 inline void QcItem::set_has_pool_index() {
-  _has_bits_[0] |= 0x00000200u;
+  _has_bits_[0] |= 0x00002000u;
 }
 inline void QcItem::clear_has_pool_index() {
-  _has_bits_[0] &= ~0x00000200u;
+  _has_bits_[0] &= ~0x00002000u;
 }
 inline void QcItem::clear_pool_index() {
   pool_index_ = 0u;
@@ -2235,13 +2299,13 @@ inline void QcItem::set_pool_index(::google::protobuf::uint32 value) {
 
 // optional uint64 tm_height = 10;
 inline bool QcItem::has_tm_height() const {
-  return (_has_bits_[0] & 0x00000100u) != 0;
+  return (_has_bits_[0] & 0x00000800u) != 0;
 }
 inline void QcItem::set_has_tm_height() {
-  _has_bits_[0] |= 0x00000100u;
+  _has_bits_[0] |= 0x00000800u;
 }
 inline void QcItem::clear_has_tm_height() {
-  _has_bits_[0] &= ~0x00000100u;
+  _has_bits_[0] &= ~0x00000800u;
 }
 inline void QcItem::clear_tm_height() {
   tm_height_ = GOOGLE_ULONGLONG(0);
@@ -2255,6 +2319,228 @@ inline void QcItem::set_tm_height(::google::protobuf::uint64 value) {
   set_has_tm_height();
   tm_height_ = value;
   // @@protoc_insertion_point(field_set:shardora.view_block.protobuf.QcItem.tm_height)
+}
+
+// optional bytes pq_suite = 11;
+inline bool QcItem::has_pq_suite() const {
+  return (_has_bits_[0] & 0x00000010u) != 0;
+}
+inline void QcItem::set_has_pq_suite() {
+  _has_bits_[0] |= 0x00000010u;
+}
+inline void QcItem::clear_has_pq_suite() {
+  _has_bits_[0] &= ~0x00000010u;
+}
+inline void QcItem::clear_pq_suite() {
+  pq_suite_.ClearToEmptyNoArena(&::google::protobuf::internal::GetEmptyStringAlreadyInited());
+  clear_has_pq_suite();
+}
+inline const ::std::string& QcItem::pq_suite() const {
+  // @@protoc_insertion_point(field_get:shardora.view_block.protobuf.QcItem.pq_suite)
+  return pq_suite_.GetNoArena();
+}
+inline void QcItem::set_pq_suite(const ::std::string& value) {
+  set_has_pq_suite();
+  pq_suite_.SetNoArena(&::google::protobuf::internal::GetEmptyStringAlreadyInited(), value);
+  // @@protoc_insertion_point(field_set:shardora.view_block.protobuf.QcItem.pq_suite)
+}
+#if LANG_CXX11
+inline void QcItem::set_pq_suite(::std::string&& value) {
+  set_has_pq_suite();
+  pq_suite_.SetNoArena(
+    &::google::protobuf::internal::GetEmptyStringAlreadyInited(), ::std::move(value));
+  // @@protoc_insertion_point(field_set_rvalue:shardora.view_block.protobuf.QcItem.pq_suite)
+}
+#endif
+inline void QcItem::set_pq_suite(const char* value) {
+  GOOGLE_DCHECK(value != NULL);
+  set_has_pq_suite();
+  pq_suite_.SetNoArena(&::google::protobuf::internal::GetEmptyStringAlreadyInited(), ::std::string(value));
+  // @@protoc_insertion_point(field_set_char:shardora.view_block.protobuf.QcItem.pq_suite)
+}
+inline void QcItem::set_pq_suite(const void* value, size_t size) {
+  set_has_pq_suite();
+  pq_suite_.SetNoArena(&::google::protobuf::internal::GetEmptyStringAlreadyInited(),
+      ::std::string(reinterpret_cast<const char*>(value), size));
+  // @@protoc_insertion_point(field_set_pointer:shardora.view_block.protobuf.QcItem.pq_suite)
+}
+inline ::std::string* QcItem::mutable_pq_suite() {
+  set_has_pq_suite();
+  // @@protoc_insertion_point(field_mutable:shardora.view_block.protobuf.QcItem.pq_suite)
+  return pq_suite_.MutableNoArena(&::google::protobuf::internal::GetEmptyStringAlreadyInited());
+}
+inline ::std::string* QcItem::release_pq_suite() {
+  // @@protoc_insertion_point(field_release:shardora.view_block.protobuf.QcItem.pq_suite)
+  if (!has_pq_suite()) {
+    return NULL;
+  }
+  clear_has_pq_suite();
+  return pq_suite_.ReleaseNonDefaultNoArena(&::google::protobuf::internal::GetEmptyStringAlreadyInited());
+}
+inline void QcItem::set_allocated_pq_suite(::std::string* pq_suite) {
+  if (pq_suite != NULL) {
+    set_has_pq_suite();
+  } else {
+    clear_has_pq_suite();
+  }
+  pq_suite_.SetAllocatedNoArena(&::google::protobuf::internal::GetEmptyStringAlreadyInited(), pq_suite);
+  // @@protoc_insertion_point(field_set_allocated:shardora.view_block.protobuf.QcItem.pq_suite)
+}
+
+// optional bytes pq_signers = 12;
+inline bool QcItem::has_pq_signers() const {
+  return (_has_bits_[0] & 0x00000020u) != 0;
+}
+inline void QcItem::set_has_pq_signers() {
+  _has_bits_[0] |= 0x00000020u;
+}
+inline void QcItem::clear_has_pq_signers() {
+  _has_bits_[0] &= ~0x00000020u;
+}
+inline void QcItem::clear_pq_signers() {
+  pq_signers_.ClearToEmptyNoArena(&::google::protobuf::internal::GetEmptyStringAlreadyInited());
+  clear_has_pq_signers();
+}
+inline const ::std::string& QcItem::pq_signers() const {
+  // @@protoc_insertion_point(field_get:shardora.view_block.protobuf.QcItem.pq_signers)
+  return pq_signers_.GetNoArena();
+}
+inline void QcItem::set_pq_signers(const ::std::string& value) {
+  set_has_pq_signers();
+  pq_signers_.SetNoArena(&::google::protobuf::internal::GetEmptyStringAlreadyInited(), value);
+  // @@protoc_insertion_point(field_set:shardora.view_block.protobuf.QcItem.pq_signers)
+}
+#if LANG_CXX11
+inline void QcItem::set_pq_signers(::std::string&& value) {
+  set_has_pq_signers();
+  pq_signers_.SetNoArena(
+    &::google::protobuf::internal::GetEmptyStringAlreadyInited(), ::std::move(value));
+  // @@protoc_insertion_point(field_set_rvalue:shardora.view_block.protobuf.QcItem.pq_signers)
+}
+#endif
+inline void QcItem::set_pq_signers(const char* value) {
+  GOOGLE_DCHECK(value != NULL);
+  set_has_pq_signers();
+  pq_signers_.SetNoArena(&::google::protobuf::internal::GetEmptyStringAlreadyInited(), ::std::string(value));
+  // @@protoc_insertion_point(field_set_char:shardora.view_block.protobuf.QcItem.pq_signers)
+}
+inline void QcItem::set_pq_signers(const void* value, size_t size) {
+  set_has_pq_signers();
+  pq_signers_.SetNoArena(&::google::protobuf::internal::GetEmptyStringAlreadyInited(),
+      ::std::string(reinterpret_cast<const char*>(value), size));
+  // @@protoc_insertion_point(field_set_pointer:shardora.view_block.protobuf.QcItem.pq_signers)
+}
+inline ::std::string* QcItem::mutable_pq_signers() {
+  set_has_pq_signers();
+  // @@protoc_insertion_point(field_mutable:shardora.view_block.protobuf.QcItem.pq_signers)
+  return pq_signers_.MutableNoArena(&::google::protobuf::internal::GetEmptyStringAlreadyInited());
+}
+inline ::std::string* QcItem::release_pq_signers() {
+  // @@protoc_insertion_point(field_release:shardora.view_block.protobuf.QcItem.pq_signers)
+  if (!has_pq_signers()) {
+    return NULL;
+  }
+  clear_has_pq_signers();
+  return pq_signers_.ReleaseNonDefaultNoArena(&::google::protobuf::internal::GetEmptyStringAlreadyInited());
+}
+inline void QcItem::set_allocated_pq_signers(::std::string* pq_signers) {
+  if (pq_signers != NULL) {
+    set_has_pq_signers();
+  } else {
+    clear_has_pq_signers();
+  }
+  pq_signers_.SetAllocatedNoArena(&::google::protobuf::internal::GetEmptyStringAlreadyInited(), pq_signers);
+  // @@protoc_insertion_point(field_set_allocated:shardora.view_block.protobuf.QcItem.pq_signers)
+}
+
+// optional bytes pq_proof = 13;
+inline bool QcItem::has_pq_proof() const {
+  return (_has_bits_[0] & 0x00000040u) != 0;
+}
+inline void QcItem::set_has_pq_proof() {
+  _has_bits_[0] |= 0x00000040u;
+}
+inline void QcItem::clear_has_pq_proof() {
+  _has_bits_[0] &= ~0x00000040u;
+}
+inline void QcItem::clear_pq_proof() {
+  pq_proof_.ClearToEmptyNoArena(&::google::protobuf::internal::GetEmptyStringAlreadyInited());
+  clear_has_pq_proof();
+}
+inline const ::std::string& QcItem::pq_proof() const {
+  // @@protoc_insertion_point(field_get:shardora.view_block.protobuf.QcItem.pq_proof)
+  return pq_proof_.GetNoArena();
+}
+inline void QcItem::set_pq_proof(const ::std::string& value) {
+  set_has_pq_proof();
+  pq_proof_.SetNoArena(&::google::protobuf::internal::GetEmptyStringAlreadyInited(), value);
+  // @@protoc_insertion_point(field_set:shardora.view_block.protobuf.QcItem.pq_proof)
+}
+#if LANG_CXX11
+inline void QcItem::set_pq_proof(::std::string&& value) {
+  set_has_pq_proof();
+  pq_proof_.SetNoArena(
+    &::google::protobuf::internal::GetEmptyStringAlreadyInited(), ::std::move(value));
+  // @@protoc_insertion_point(field_set_rvalue:shardora.view_block.protobuf.QcItem.pq_proof)
+}
+#endif
+inline void QcItem::set_pq_proof(const char* value) {
+  GOOGLE_DCHECK(value != NULL);
+  set_has_pq_proof();
+  pq_proof_.SetNoArena(&::google::protobuf::internal::GetEmptyStringAlreadyInited(), ::std::string(value));
+  // @@protoc_insertion_point(field_set_char:shardora.view_block.protobuf.QcItem.pq_proof)
+}
+inline void QcItem::set_pq_proof(const void* value, size_t size) {
+  set_has_pq_proof();
+  pq_proof_.SetNoArena(&::google::protobuf::internal::GetEmptyStringAlreadyInited(),
+      ::std::string(reinterpret_cast<const char*>(value), size));
+  // @@protoc_insertion_point(field_set_pointer:shardora.view_block.protobuf.QcItem.pq_proof)
+}
+inline ::std::string* QcItem::mutable_pq_proof() {
+  set_has_pq_proof();
+  // @@protoc_insertion_point(field_mutable:shardora.view_block.protobuf.QcItem.pq_proof)
+  return pq_proof_.MutableNoArena(&::google::protobuf::internal::GetEmptyStringAlreadyInited());
+}
+inline ::std::string* QcItem::release_pq_proof() {
+  // @@protoc_insertion_point(field_release:shardora.view_block.protobuf.QcItem.pq_proof)
+  if (!has_pq_proof()) {
+    return NULL;
+  }
+  clear_has_pq_proof();
+  return pq_proof_.ReleaseNonDefaultNoArena(&::google::protobuf::internal::GetEmptyStringAlreadyInited());
+}
+inline void QcItem::set_allocated_pq_proof(::std::string* pq_proof) {
+  if (pq_proof != NULL) {
+    set_has_pq_proof();
+  } else {
+    clear_has_pq_proof();
+  }
+  pq_proof_.SetAllocatedNoArena(&::google::protobuf::internal::GetEmptyStringAlreadyInited(), pq_proof);
+  // @@protoc_insertion_point(field_set_allocated:shardora.view_block.protobuf.QcItem.pq_proof)
+}
+
+// optional uint64 pq_slot_epoch = 14;
+inline bool QcItem::has_pq_slot_epoch() const {
+  return (_has_bits_[0] & 0x00001000u) != 0;
+}
+inline void QcItem::set_has_pq_slot_epoch() {
+  _has_bits_[0] |= 0x00001000u;
+}
+inline void QcItem::clear_has_pq_slot_epoch() {
+  _has_bits_[0] &= ~0x00001000u;
+}
+inline void QcItem::clear_pq_slot_epoch() {
+  pq_slot_epoch_ = GOOGLE_ULONGLONG(0);
+  clear_has_pq_slot_epoch();
+}
+inline ::google::protobuf::uint64 QcItem::pq_slot_epoch() const {
+  // @@protoc_insertion_point(field_get:shardora.view_block.protobuf.QcItem.pq_slot_epoch)
+  return pq_slot_epoch_;
+}
+inline void QcItem::set_pq_slot_epoch(::google::protobuf::uint64 value) {
+  set_has_pq_slot_epoch();
+  pq_slot_epoch_ = value;
+  // @@protoc_insertion_point(field_set:shardora.view_block.protobuf.QcItem.pq_slot_epoch)
 }
 
 // -------------------------------------------------------------------

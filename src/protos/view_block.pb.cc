@@ -250,16 +250,24 @@ const ::google::protobuf::uint32 TableStruct::offsets[] GOOGLE_PROTOBUF_ATTRIBUT
   GOOGLE_PROTOBUF_GENERATED_MESSAGE_FIELD_OFFSET(::shardora::view_block::protobuf::QcItem, network_id_),
   GOOGLE_PROTOBUF_GENERATED_MESSAGE_FIELD_OFFSET(::shardora::view_block::protobuf::QcItem, pool_index_),
   GOOGLE_PROTOBUF_GENERATED_MESSAGE_FIELD_OFFSET(::shardora::view_block::protobuf::QcItem, tm_height_),
+  GOOGLE_PROTOBUF_GENERATED_MESSAGE_FIELD_OFFSET(::shardora::view_block::protobuf::QcItem, pq_suite_),
+  GOOGLE_PROTOBUF_GENERATED_MESSAGE_FIELD_OFFSET(::shardora::view_block::protobuf::QcItem, pq_signers_),
+  GOOGLE_PROTOBUF_GENERATED_MESSAGE_FIELD_OFFSET(::shardora::view_block::protobuf::QcItem, pq_proof_),
+  GOOGLE_PROTOBUF_GENERATED_MESSAGE_FIELD_OFFSET(::shardora::view_block::protobuf::QcItem, pq_slot_epoch_),
   0,
   1,
   2,
-  4,
+  7,
   3,
+  8,
+  9,
+  10,
+  13,
+  11,
+  4,
   5,
   6,
-  7,
-  9,
-  8,
+  12,
   GOOGLE_PROTOBUF_GENERATED_MESSAGE_FIELD_OFFSET(::shardora::view_block::protobuf::ViewBlockItem, _has_bits_),
   GOOGLE_PROTOBUF_GENERATED_MESSAGE_FIELD_OFFSET(::shardora::view_block::protobuf::ViewBlockItem, _internal_metadata_),
   ~0u,  // no _extensions_
@@ -398,15 +406,15 @@ const ::google::protobuf::uint32 TableStruct::offsets[] GOOGLE_PROTOBUF_ATTRIBUT
   5,
 };
 static const ::google::protobuf::internal::MigrationSchema schemas[] GOOGLE_PROTOBUF_ATTRIBUTE_SECTION_VARIABLE(protodesc_cold) = {
-  { 0, 15, sizeof(::shardora::view_block::protobuf::QcItem)},
-  { 25, 37, sizeof(::shardora::view_block::protobuf::ViewBlockItem)},
-  { 44, 51, sizeof(::shardora::view_block::protobuf::MemberConsensusStat)},
-  { 53, 62, sizeof(::shardora::view_block::protobuf::AggregateSig)},
-  { 66, 79, sizeof(::shardora::view_block::protobuf::ViewBlockSyncRequest)},
-  { 87, 99, sizeof(::shardora::view_block::protobuf::ViewBlockSyncResponse)},
-  { 106, 114, sizeof(::shardora::view_block::protobuf::SingleViewBlockSyncRequest)},
-  { 117, 128, sizeof(::shardora::view_block::protobuf::ViewBlockSyncMessage)},
-  { 134, 150, sizeof(::shardora::view_block::protobuf::TimeoutMessage)},
+  { 0, 19, sizeof(::shardora::view_block::protobuf::QcItem)},
+  { 33, 45, sizeof(::shardora::view_block::protobuf::ViewBlockItem)},
+  { 52, 59, sizeof(::shardora::view_block::protobuf::MemberConsensusStat)},
+  { 61, 70, sizeof(::shardora::view_block::protobuf::AggregateSig)},
+  { 74, 87, sizeof(::shardora::view_block::protobuf::ViewBlockSyncRequest)},
+  { 95, 107, sizeof(::shardora::view_block::protobuf::ViewBlockSyncResponse)},
+  { 114, 122, sizeof(::shardora::view_block::protobuf::SingleViewBlockSyncRequest)},
+  { 125, 136, sizeof(::shardora::view_block::protobuf::ViewBlockSyncMessage)},
+  { 142, 158, sizeof(::shardora::view_block::protobuf::TimeoutMessage)},
 };
 
 static ::google::protobuf::Message const * const file_default_instances[] = {
@@ -443,60 +451,62 @@ void AddDescriptorsImpl() {
   InitDefaults();
   static const char descriptor[] GOOGLE_PROTOBUF_ATTRIBUTE_SECTION_VARIABLE(protodesc_cold) = {
       "\n\027protos/view_block.proto\022\034shardora.view"
-      "_block.protobuf\032\022protos/block.proto\"\304\001\n\006"
+      "_block.protobuf\032\022protos/block.proto\"\223\002\n\006"
       "QcItem\022\016\n\006sign_x\030\001 \001(\014\022\016\n\006sign_y\030\002 \001(\014\022\016"
       "\n\006sign_z\030\003 \001(\014\022\014\n\004view\030\004 \001(\004\022\027\n\017view_blo"
       "ck_hash\030\005 \001(\014\022\024\n\014elect_height\030\006 \001(\004\022\022\n\nl"
       "eader_idx\030\007 \001(\r\022\022\n\nnetwork_id\030\010 \001(\r\022\022\n\np"
-      "ool_index\030\t \001(\r\022\021\n\ttm_height\030\n \001(\004\"\231\002\n\rV"
-      "iewBlockItem\022\023\n\013parent_hash\030\001 \001(\014\0222\n\nblo"
-      "ck_info\030\002 \001(\0132\036.shardora.block.protobuf."
-      "Block\0220\n\002qc\030\003 \001(\0132$.shardora.view_block."
-      "protobuf.QcItem\022M\n\022leader_consen_stat\030\004 "
-      "\001(\01321.shardora.view_block.protobuf.Membe"
-      "rConsensusStat\022\r\n\005debug\030\005 \001(\014\022\024\n\014sync_tc"
-      "_item\030\006 \001(\014\022\031\n\021sync_tc_ref_block\030\007 \001(\014\"9"
-      "\n\023MemberConsensusStat\022\020\n\010succ_num\030\001 \001(\r\022"
-      "\020\n\010fail_num\030\002 \001(\r\"T\n\014AggregateSig\022\016\n\006sig"
-      "n_x\030\001 \001(\014\022\016\n\006sign_y\030\002 \001(\014\022\016\n\006sign_z\030\003 \001("
-      "\014\022\024\n\014participants\030\004 \003(\r\"\374\001\n\024ViewBlockSyn"
-      "cRequest\022\022\n\nnetwork_id\030\001 \001(\r\022\020\n\010pool_idx"
-      "\030\002 \001(\r\022\031\n\021view_block_hashes\030\003 \003(\014\022\024\n\014hig"
-      "h_qc_view\030\004 \001(\004\022\024\n\014high_tc_view\030\005 \001(\004\022\020\n"
-      "\010max_view\030\006 \001(\004\022#\n\033latest_committed_bloc"
-      "k_hash\030\007 \001(\014\022@\n\013view_blocks\030\010 \003(\0132+.shar"
-      "dora.view_block.protobuf.ViewBlockItem\"\342"
-      "\002\n\025ViewBlockSyncResponse\022\022\n\nnetwork_id\030\001"
-      " \001(\r\022\020\n\010pool_idx\030\002 \001(\r\022E\n\020view_block_ite"
-      "ms\030\003 \003(\0132+.shardora.view_block.protobuf."
-      "ViewBlockItem\022D\n\017high_view_block\030\004 \001(\0132+"
-      ".shardora.view_block.protobuf.ViewBlockI"
-      "tem\0225\n\007high_tc\030\005 \001(\0132$.shardora.view_blo"
-      "ck.protobuf.QcItem\022\022\n\nquery_hash\030\006 \001(\014\022K"
-      "\n\026latest_committed_block\030\007 \001(\0132+.shardor"
-      "a.view_block.protobuf.ViewBlockItem\"V\n\032S"
-      "ingleViewBlockSyncRequest\022\022\n\nnetwork_id\030"
-      "\001 \001(\r\022\020\n\010pool_idx\030\002 \001(\r\022\022\n\nquery_hash\030\003 "
-      "\001(\014\"\267\002\n\024ViewBlockSyncMessage\022J\n\016view_blo"
-      "ck_req\030\001 \001(\01322.shardora.view_block.proto"
-      "buf.ViewBlockSyncRequest\022K\n\016view_block_r"
-      "es\030\002 \001(\01323.shardora.view_block.protobuf."
-      "ViewBlockSyncResponse\022L\n\nsingle_req\030\003 \001("
-      "\01328.shardora.view_block.protobuf.SingleV"
-      "iewBlockSyncRequest\022\026\n\016create_time_us\030\004 "
-      "\001(\r\022\016\n\006src_ip\030\005 \001(\014\022\020\n\010src_port\030\006 \001(\r\"\326\002"
-      "\n\016TimeoutMessage\022\021\n\tmember_id\030\001 \001(\r\022\014\n\004v"
-      "iew\030\002 \001(\004\022\016\n\006sign_x\030\003 \001(\014\022\016\n\006sign_y\030\004 \001("
-      "\014\022\021\n\tview_hash\030\005 \001(\014\022\024\n\014elect_height\030\006 \001"
-      "(\004\022\020\n\010pool_idx\030\007 \001(\r\022\022\n\nleader_idx\030\010 \001(\r"
-      "\022<\n\010view_sig\030\t \001(\0132*.shardora.view_block"
-      ".protobuf.AggregateSig\0225\n\007high_qc\030\n \001(\0132"
-      "$.shardora.view_block.protobuf.QcItem\022\?\n"
-      "\013high_qc_sig\030\013 \001(\0132*.shardora.view_block"
-      ".protobuf.AggregateSig"
+      "ool_index\030\t \001(\r\022\021\n\ttm_height\030\n \001(\004\022\020\n\010pq"
+      "_suite\030\013 \001(\014\022\022\n\npq_signers\030\014 \001(\014\022\020\n\010pq_p"
+      "roof\030\r \001(\014\022\025\n\rpq_slot_epoch\030\016 \001(\004\"\231\002\n\rVi"
+      "ewBlockItem\022\023\n\013parent_hash\030\001 \001(\014\0222\n\nbloc"
+      "k_info\030\002 \001(\0132\036.shardora.block.protobuf.B"
+      "lock\0220\n\002qc\030\003 \001(\0132$.shardora.view_block.p"
+      "rotobuf.QcItem\022M\n\022leader_consen_stat\030\004 \001"
+      "(\01321.shardora.view_block.protobuf.Member"
+      "ConsensusStat\022\r\n\005debug\030\005 \001(\014\022\024\n\014sync_tc_"
+      "item\030\006 \001(\014\022\031\n\021sync_tc_ref_block\030\007 \001(\014\"9\n"
+      "\023MemberConsensusStat\022\020\n\010succ_num\030\001 \001(\r\022\020"
+      "\n\010fail_num\030\002 \001(\r\"T\n\014AggregateSig\022\016\n\006sign"
+      "_x\030\001 \001(\014\022\016\n\006sign_y\030\002 \001(\014\022\016\n\006sign_z\030\003 \001(\014"
+      "\022\024\n\014participants\030\004 \003(\r\"\374\001\n\024ViewBlockSync"
+      "Request\022\022\n\nnetwork_id\030\001 \001(\r\022\020\n\010pool_idx\030"
+      "\002 \001(\r\022\031\n\021view_block_hashes\030\003 \003(\014\022\024\n\014high"
+      "_qc_view\030\004 \001(\004\022\024\n\014high_tc_view\030\005 \001(\004\022\020\n\010"
+      "max_view\030\006 \001(\004\022#\n\033latest_committed_block"
+      "_hash\030\007 \001(\014\022@\n\013view_blocks\030\010 \003(\0132+.shard"
+      "ora.view_block.protobuf.ViewBlockItem\"\342\002"
+      "\n\025ViewBlockSyncResponse\022\022\n\nnetwork_id\030\001 "
+      "\001(\r\022\020\n\010pool_idx\030\002 \001(\r\022E\n\020view_block_item"
+      "s\030\003 \003(\0132+.shardora.view_block.protobuf.V"
+      "iewBlockItem\022D\n\017high_view_block\030\004 \001(\0132+."
+      "shardora.view_block.protobuf.ViewBlockIt"
+      "em\0225\n\007high_tc\030\005 \001(\0132$.shardora.view_bloc"
+      "k.protobuf.QcItem\022\022\n\nquery_hash\030\006 \001(\014\022K\n"
+      "\026latest_committed_block\030\007 \001(\0132+.shardora"
+      ".view_block.protobuf.ViewBlockItem\"V\n\032Si"
+      "ngleViewBlockSyncRequest\022\022\n\nnetwork_id\030\001"
+      " \001(\r\022\020\n\010pool_idx\030\002 \001(\r\022\022\n\nquery_hash\030\003 \001"
+      "(\014\"\267\002\n\024ViewBlockSyncMessage\022J\n\016view_bloc"
+      "k_req\030\001 \001(\01322.shardora.view_block.protob"
+      "uf.ViewBlockSyncRequest\022K\n\016view_block_re"
+      "s\030\002 \001(\01323.shardora.view_block.protobuf.V"
+      "iewBlockSyncResponse\022L\n\nsingle_req\030\003 \001(\013"
+      "28.shardora.view_block.protobuf.SingleVi"
+      "ewBlockSyncRequest\022\026\n\016create_time_us\030\004 \001"
+      "(\r\022\016\n\006src_ip\030\005 \001(\014\022\020\n\010src_port\030\006 \001(\r\"\326\002\n"
+      "\016TimeoutMessage\022\021\n\tmember_id\030\001 \001(\r\022\014\n\004vi"
+      "ew\030\002 \001(\004\022\016\n\006sign_x\030\003 \001(\014\022\016\n\006sign_y\030\004 \001(\014"
+      "\022\021\n\tview_hash\030\005 \001(\014\022\024\n\014elect_height\030\006 \001("
+      "\004\022\020\n\010pool_idx\030\007 \001(\r\022\022\n\nleader_idx\030\010 \001(\r\022"
+      "<\n\010view_sig\030\t \001(\0132*.shardora.view_block."
+      "protobuf.AggregateSig\0225\n\007high_qc\030\n \001(\0132$"
+      ".shardora.view_block.protobuf.QcItem\022\?\n\013"
+      "high_qc_sig\030\013 \001(\0132*.shardora.view_block."
+      "protobuf.AggregateSig"
   };
   ::google::protobuf::DescriptorPool::InternalAddGeneratedFile(
-      descriptor, 2062);
+      descriptor, 2141);
   ::google::protobuf::MessageFactory::InternalRegisterGeneratedFile(
     "protos/view_block.proto", &protobuf_RegisterTypes);
   ::protobuf_protos_2fblock_2eproto::AddDescriptors();
@@ -532,6 +542,10 @@ const int QcItem::kLeaderIdxFieldNumber;
 const int QcItem::kNetworkIdFieldNumber;
 const int QcItem::kPoolIndexFieldNumber;
 const int QcItem::kTmHeightFieldNumber;
+const int QcItem::kPqSuiteFieldNumber;
+const int QcItem::kPqSignersFieldNumber;
+const int QcItem::kPqProofFieldNumber;
+const int QcItem::kPqSlotEpochFieldNumber;
 #endif  // !defined(_MSC_VER) || _MSC_VER >= 1900
 
 QcItem::QcItem()
@@ -562,6 +576,18 @@ QcItem::QcItem(const QcItem& from)
   if (from.has_view_block_hash()) {
     view_block_hash_.AssignWithDefault(&::google::protobuf::internal::GetEmptyStringAlreadyInited(), from.view_block_hash_);
   }
+  pq_suite_.UnsafeSetDefault(&::google::protobuf::internal::GetEmptyStringAlreadyInited());
+  if (from.has_pq_suite()) {
+    pq_suite_.AssignWithDefault(&::google::protobuf::internal::GetEmptyStringAlreadyInited(), from.pq_suite_);
+  }
+  pq_signers_.UnsafeSetDefault(&::google::protobuf::internal::GetEmptyStringAlreadyInited());
+  if (from.has_pq_signers()) {
+    pq_signers_.AssignWithDefault(&::google::protobuf::internal::GetEmptyStringAlreadyInited(), from.pq_signers_);
+  }
+  pq_proof_.UnsafeSetDefault(&::google::protobuf::internal::GetEmptyStringAlreadyInited());
+  if (from.has_pq_proof()) {
+    pq_proof_.AssignWithDefault(&::google::protobuf::internal::GetEmptyStringAlreadyInited(), from.pq_proof_);
+  }
   ::memcpy(&view_, &from.view_,
     static_cast<size_t>(reinterpret_cast<char*>(&pool_index_) -
     reinterpret_cast<char*>(&view_)) + sizeof(pool_index_));
@@ -573,6 +599,9 @@ void QcItem::SharedCtor() {
   sign_y_.UnsafeSetDefault(&::google::protobuf::internal::GetEmptyStringAlreadyInited());
   sign_z_.UnsafeSetDefault(&::google::protobuf::internal::GetEmptyStringAlreadyInited());
   view_block_hash_.UnsafeSetDefault(&::google::protobuf::internal::GetEmptyStringAlreadyInited());
+  pq_suite_.UnsafeSetDefault(&::google::protobuf::internal::GetEmptyStringAlreadyInited());
+  pq_signers_.UnsafeSetDefault(&::google::protobuf::internal::GetEmptyStringAlreadyInited());
+  pq_proof_.UnsafeSetDefault(&::google::protobuf::internal::GetEmptyStringAlreadyInited());
   ::memset(&view_, 0, static_cast<size_t>(
       reinterpret_cast<char*>(&pool_index_) -
       reinterpret_cast<char*>(&view_)) + sizeof(pool_index_));
@@ -588,6 +617,9 @@ void QcItem::SharedDtor() {
   sign_y_.DestroyNoArena(&::google::protobuf::internal::GetEmptyStringAlreadyInited());
   sign_z_.DestroyNoArena(&::google::protobuf::internal::GetEmptyStringAlreadyInited());
   view_block_hash_.DestroyNoArena(&::google::protobuf::internal::GetEmptyStringAlreadyInited());
+  pq_suite_.DestroyNoArena(&::google::protobuf::internal::GetEmptyStringAlreadyInited());
+  pq_signers_.DestroyNoArena(&::google::protobuf::internal::GetEmptyStringAlreadyInited());
+  pq_proof_.DestroyNoArena(&::google::protobuf::internal::GetEmptyStringAlreadyInited());
 }
 
 void QcItem::SetCachedSize(int size) const {
@@ -611,7 +643,7 @@ void QcItem::Clear() {
   (void) cached_has_bits;
 
   cached_has_bits = _has_bits_[0];
-  if (cached_has_bits & 15u) {
+  if (cached_has_bits & 127u) {
     if (cached_has_bits & 0x00000001u) {
       sign_x_.ClearNonDefaultToEmptyNoArena();
     }
@@ -624,16 +656,21 @@ void QcItem::Clear() {
     if (cached_has_bits & 0x00000008u) {
       view_block_hash_.ClearNonDefaultToEmptyNoArena();
     }
+    if (cached_has_bits & 0x00000010u) {
+      pq_suite_.ClearNonDefaultToEmptyNoArena();
+    }
+    if (cached_has_bits & 0x00000020u) {
+      pq_signers_.ClearNonDefaultToEmptyNoArena();
+    }
+    if (cached_has_bits & 0x00000040u) {
+      pq_proof_.ClearNonDefaultToEmptyNoArena();
+    }
   }
-  if (cached_has_bits & 240u) {
-    ::memset(&view_, 0, static_cast<size_t>(
-        reinterpret_cast<char*>(&network_id_) -
-        reinterpret_cast<char*>(&view_)) + sizeof(network_id_));
-  }
-  if (cached_has_bits & 768u) {
-    ::memset(&tm_height_, 0, static_cast<size_t>(
+  view_ = GOOGLE_ULONGLONG(0);
+  if (cached_has_bits & 16128u) {
+    ::memset(&elect_height_, 0, static_cast<size_t>(
         reinterpret_cast<char*>(&pool_index_) -
-        reinterpret_cast<char*>(&tm_height_)) + sizeof(pool_index_));
+        reinterpret_cast<char*>(&elect_height_)) + sizeof(pool_index_));
   }
   _has_bits_.Clear();
   _internal_metadata_.Clear();
@@ -781,6 +818,56 @@ bool QcItem::MergePartialFromCodedStream(
         break;
       }
 
+      // optional bytes pq_suite = 11;
+      case 11: {
+        if (static_cast< ::google::protobuf::uint8>(tag) ==
+            static_cast< ::google::protobuf::uint8>(90u /* 90 & 0xFF */)) {
+          DO_(::google::protobuf::internal::WireFormatLite::ReadBytes(
+                input, this->mutable_pq_suite()));
+        } else {
+          goto handle_unusual;
+        }
+        break;
+      }
+
+      // optional bytes pq_signers = 12;
+      case 12: {
+        if (static_cast< ::google::protobuf::uint8>(tag) ==
+            static_cast< ::google::protobuf::uint8>(98u /* 98 & 0xFF */)) {
+          DO_(::google::protobuf::internal::WireFormatLite::ReadBytes(
+                input, this->mutable_pq_signers()));
+        } else {
+          goto handle_unusual;
+        }
+        break;
+      }
+
+      // optional bytes pq_proof = 13;
+      case 13: {
+        if (static_cast< ::google::protobuf::uint8>(tag) ==
+            static_cast< ::google::protobuf::uint8>(106u /* 106 & 0xFF */)) {
+          DO_(::google::protobuf::internal::WireFormatLite::ReadBytes(
+                input, this->mutable_pq_proof()));
+        } else {
+          goto handle_unusual;
+        }
+        break;
+      }
+
+      // optional uint64 pq_slot_epoch = 14;
+      case 14: {
+        if (static_cast< ::google::protobuf::uint8>(tag) ==
+            static_cast< ::google::protobuf::uint8>(112u /* 112 & 0xFF */)) {
+          set_has_pq_slot_epoch();
+          DO_((::google::protobuf::internal::WireFormatLite::ReadPrimitive<
+                   ::google::protobuf::uint64, ::google::protobuf::internal::WireFormatLite::TYPE_UINT64>(
+                 input, &pq_slot_epoch_)));
+        } else {
+          goto handle_unusual;
+        }
+        break;
+      }
+
       default: {
       handle_unusual:
         if (tag == 0) {
@@ -827,7 +914,7 @@ void QcItem::SerializeWithCachedSizes(
   }
 
   // optional uint64 view = 4;
-  if (cached_has_bits & 0x00000010u) {
+  if (cached_has_bits & 0x00000080u) {
     ::google::protobuf::internal::WireFormatLite::WriteUInt64(4, this->view(), output);
   }
 
@@ -838,28 +925,51 @@ void QcItem::SerializeWithCachedSizes(
   }
 
   // optional uint64 elect_height = 6;
-  if (cached_has_bits & 0x00000020u) {
+  if (cached_has_bits & 0x00000100u) {
     ::google::protobuf::internal::WireFormatLite::WriteUInt64(6, this->elect_height(), output);
   }
 
   // optional uint32 leader_idx = 7;
-  if (cached_has_bits & 0x00000040u) {
+  if (cached_has_bits & 0x00000200u) {
     ::google::protobuf::internal::WireFormatLite::WriteUInt32(7, this->leader_idx(), output);
   }
 
   // optional uint32 network_id = 8;
-  if (cached_has_bits & 0x00000080u) {
+  if (cached_has_bits & 0x00000400u) {
     ::google::protobuf::internal::WireFormatLite::WriteUInt32(8, this->network_id(), output);
   }
 
   // optional uint32 pool_index = 9;
-  if (cached_has_bits & 0x00000200u) {
+  if (cached_has_bits & 0x00002000u) {
     ::google::protobuf::internal::WireFormatLite::WriteUInt32(9, this->pool_index(), output);
   }
 
   // optional uint64 tm_height = 10;
-  if (cached_has_bits & 0x00000100u) {
+  if (cached_has_bits & 0x00000800u) {
     ::google::protobuf::internal::WireFormatLite::WriteUInt64(10, this->tm_height(), output);
+  }
+
+  // optional bytes pq_suite = 11;
+  if (cached_has_bits & 0x00000010u) {
+    ::google::protobuf::internal::WireFormatLite::WriteBytesMaybeAliased(
+      11, this->pq_suite(), output);
+  }
+
+  // optional bytes pq_signers = 12;
+  if (cached_has_bits & 0x00000020u) {
+    ::google::protobuf::internal::WireFormatLite::WriteBytesMaybeAliased(
+      12, this->pq_signers(), output);
+  }
+
+  // optional bytes pq_proof = 13;
+  if (cached_has_bits & 0x00000040u) {
+    ::google::protobuf::internal::WireFormatLite::WriteBytesMaybeAliased(
+      13, this->pq_proof(), output);
+  }
+
+  // optional uint64 pq_slot_epoch = 14;
+  if (cached_has_bits & 0x00001000u) {
+    ::google::protobuf::internal::WireFormatLite::WriteUInt64(14, this->pq_slot_epoch(), output);
   }
 
   if (_internal_metadata_.have_unknown_fields()) {
@@ -899,7 +1009,7 @@ void QcItem::SerializeWithCachedSizes(
   }
 
   // optional uint64 view = 4;
-  if (cached_has_bits & 0x00000010u) {
+  if (cached_has_bits & 0x00000080u) {
     target = ::google::protobuf::internal::WireFormatLite::WriteUInt64ToArray(4, this->view(), target);
   }
 
@@ -911,28 +1021,54 @@ void QcItem::SerializeWithCachedSizes(
   }
 
   // optional uint64 elect_height = 6;
-  if (cached_has_bits & 0x00000020u) {
+  if (cached_has_bits & 0x00000100u) {
     target = ::google::protobuf::internal::WireFormatLite::WriteUInt64ToArray(6, this->elect_height(), target);
   }
 
   // optional uint32 leader_idx = 7;
-  if (cached_has_bits & 0x00000040u) {
+  if (cached_has_bits & 0x00000200u) {
     target = ::google::protobuf::internal::WireFormatLite::WriteUInt32ToArray(7, this->leader_idx(), target);
   }
 
   // optional uint32 network_id = 8;
-  if (cached_has_bits & 0x00000080u) {
+  if (cached_has_bits & 0x00000400u) {
     target = ::google::protobuf::internal::WireFormatLite::WriteUInt32ToArray(8, this->network_id(), target);
   }
 
   // optional uint32 pool_index = 9;
-  if (cached_has_bits & 0x00000200u) {
+  if (cached_has_bits & 0x00002000u) {
     target = ::google::protobuf::internal::WireFormatLite::WriteUInt32ToArray(9, this->pool_index(), target);
   }
 
   // optional uint64 tm_height = 10;
-  if (cached_has_bits & 0x00000100u) {
+  if (cached_has_bits & 0x00000800u) {
     target = ::google::protobuf::internal::WireFormatLite::WriteUInt64ToArray(10, this->tm_height(), target);
+  }
+
+  // optional bytes pq_suite = 11;
+  if (cached_has_bits & 0x00000010u) {
+    target =
+      ::google::protobuf::internal::WireFormatLite::WriteBytesToArray(
+        11, this->pq_suite(), target);
+  }
+
+  // optional bytes pq_signers = 12;
+  if (cached_has_bits & 0x00000020u) {
+    target =
+      ::google::protobuf::internal::WireFormatLite::WriteBytesToArray(
+        12, this->pq_signers(), target);
+  }
+
+  // optional bytes pq_proof = 13;
+  if (cached_has_bits & 0x00000040u) {
+    target =
+      ::google::protobuf::internal::WireFormatLite::WriteBytesToArray(
+        13, this->pq_proof(), target);
+  }
+
+  // optional uint64 pq_slot_epoch = 14;
+  if (cached_has_bits & 0x00001000u) {
+    target = ::google::protobuf::internal::WireFormatLite::WriteUInt64ToArray(14, this->pq_slot_epoch(), target);
   }
 
   if (_internal_metadata_.have_unknown_fields()) {
@@ -981,6 +1117,27 @@ size_t QcItem::ByteSizeLong() const {
           this->view_block_hash());
     }
 
+    // optional bytes pq_suite = 11;
+    if (has_pq_suite()) {
+      total_size += 1 +
+        ::google::protobuf::internal::WireFormatLite::BytesSize(
+          this->pq_suite());
+    }
+
+    // optional bytes pq_signers = 12;
+    if (has_pq_signers()) {
+      total_size += 1 +
+        ::google::protobuf::internal::WireFormatLite::BytesSize(
+          this->pq_signers());
+    }
+
+    // optional bytes pq_proof = 13;
+    if (has_pq_proof()) {
+      total_size += 1 +
+        ::google::protobuf::internal::WireFormatLite::BytesSize(
+          this->pq_proof());
+    }
+
     // optional uint64 view = 4;
     if (has_view()) {
       total_size += 1 +
@@ -988,6 +1145,8 @@ size_t QcItem::ByteSizeLong() const {
           this->view());
     }
 
+  }
+  if (_has_bits_[8 / 32] & 16128u) {
     // optional uint64 elect_height = 6;
     if (has_elect_height()) {
       total_size += 1 +
@@ -1009,13 +1168,18 @@ size_t QcItem::ByteSizeLong() const {
           this->network_id());
     }
 
-  }
-  if (_has_bits_[8 / 32] & 768u) {
     // optional uint64 tm_height = 10;
     if (has_tm_height()) {
       total_size += 1 +
         ::google::protobuf::internal::WireFormatLite::UInt64Size(
           this->tm_height());
+    }
+
+    // optional uint64 pq_slot_epoch = 14;
+    if (has_pq_slot_epoch()) {
+      total_size += 1 +
+        ::google::protobuf::internal::WireFormatLite::UInt64Size(
+          this->pq_slot_epoch());
     }
 
     // optional uint32 pool_index = 9;
@@ -1072,24 +1236,39 @@ void QcItem::MergeFrom(const QcItem& from) {
       view_block_hash_.AssignWithDefault(&::google::protobuf::internal::GetEmptyStringAlreadyInited(), from.view_block_hash_);
     }
     if (cached_has_bits & 0x00000010u) {
-      view_ = from.view_;
+      set_has_pq_suite();
+      pq_suite_.AssignWithDefault(&::google::protobuf::internal::GetEmptyStringAlreadyInited(), from.pq_suite_);
     }
     if (cached_has_bits & 0x00000020u) {
-      elect_height_ = from.elect_height_;
+      set_has_pq_signers();
+      pq_signers_.AssignWithDefault(&::google::protobuf::internal::GetEmptyStringAlreadyInited(), from.pq_signers_);
     }
     if (cached_has_bits & 0x00000040u) {
-      leader_idx_ = from.leader_idx_;
+      set_has_pq_proof();
+      pq_proof_.AssignWithDefault(&::google::protobuf::internal::GetEmptyStringAlreadyInited(), from.pq_proof_);
     }
     if (cached_has_bits & 0x00000080u) {
-      network_id_ = from.network_id_;
+      view_ = from.view_;
     }
     _has_bits_[0] |= cached_has_bits;
   }
-  if (cached_has_bits & 768u) {
+  if (cached_has_bits & 16128u) {
     if (cached_has_bits & 0x00000100u) {
-      tm_height_ = from.tm_height_;
+      elect_height_ = from.elect_height_;
     }
     if (cached_has_bits & 0x00000200u) {
+      leader_idx_ = from.leader_idx_;
+    }
+    if (cached_has_bits & 0x00000400u) {
+      network_id_ = from.network_id_;
+    }
+    if (cached_has_bits & 0x00000800u) {
+      tm_height_ = from.tm_height_;
+    }
+    if (cached_has_bits & 0x00001000u) {
+      pq_slot_epoch_ = from.pq_slot_epoch_;
+    }
+    if (cached_has_bits & 0x00002000u) {
       pool_index_ = from.pool_index_;
     }
     _has_bits_[0] |= cached_has_bits;
@@ -1128,11 +1307,18 @@ void QcItem::InternalSwap(QcItem* other) {
     GetArenaNoVirtual());
   view_block_hash_.Swap(&other->view_block_hash_, &::google::protobuf::internal::GetEmptyStringAlreadyInited(),
     GetArenaNoVirtual());
+  pq_suite_.Swap(&other->pq_suite_, &::google::protobuf::internal::GetEmptyStringAlreadyInited(),
+    GetArenaNoVirtual());
+  pq_signers_.Swap(&other->pq_signers_, &::google::protobuf::internal::GetEmptyStringAlreadyInited(),
+    GetArenaNoVirtual());
+  pq_proof_.Swap(&other->pq_proof_, &::google::protobuf::internal::GetEmptyStringAlreadyInited(),
+    GetArenaNoVirtual());
   swap(view_, other->view_);
   swap(elect_height_, other->elect_height_);
   swap(leader_idx_, other->leader_idx_);
   swap(network_id_, other->network_id_);
   swap(tm_height_, other->tm_height_);
+  swap(pq_slot_epoch_, other->pq_slot_epoch_);
   swap(pool_index_, other->pool_index_);
   swap(_has_bits_[0], other->_has_bits_[0]);
   _internal_metadata_.Swap(&other->_internal_metadata_);

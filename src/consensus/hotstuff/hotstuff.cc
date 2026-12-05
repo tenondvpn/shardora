@@ -1596,15 +1596,30 @@ Status Hotstuff::HandleVoteMsgImpl(const transport::MessagePtr& msg_ptr) {
     }
 
     auto now_tm_ms = common::TimeUtils::TimestampMs();
-    Status ret = crypto()->ReconstructAndVerifyThresSign(
-        msg_ptr,
-        elect_height,
-        vote_msg.view(),
-        qc_hash,
-        replica_idx, 
-        vote_msg.sign_x(),
-        vote_msg.sign_y(),
-        reconstructed_sign);
+    const bool use_pq = crypto()->UsePq(elect_height);
+    Status ret = Status::kError;
+    if (use_pq) {
+        // Post-quantum: verify and collect the individual signature; once a quorum exists the
+        // QC's pq_* fields and the sign_x placeholder are filled in qc_item.
+        if (!vote_msg.has_pq_sig()) {
+            SHARDORA_WARN("pq mode but vote has no pq_sig: %u_%u_%lu",
+                qc_item.network_id(), qc_item.pool_index(), qc_item.view());
+            return Status::kError;
+        }
+
+        ret = crypto()->PqAddVoteAndAggregate(
+            elect_height, vote_msg.view(), qc_hash, replica_idx, vote_msg.pq_sig(), &qc_item);
+    } else {
+        ret = crypto()->ReconstructAndVerifyThresSign(
+            msg_ptr,
+            elect_height,
+            vote_msg.view(),
+            qc_hash,
+            replica_idx, 
+            vote_msg.sign_x(),
+            vote_msg.sign_y(),
+            reconstructed_sign);
+    }
     if (ret == Status::kInvalidOpposedCount) {
         SHARDORA_WARN("invalid opposed count: %u_%u_%lu", qc_item.network_id(), qc_item.pool_index(), qc_item.view());
     }
@@ -1644,8 +1659,10 @@ Status Hotstuff::HandleVoteMsgImpl(const transport::MessagePtr& msg_ptr) {
         ProtobufToJson(cons_debug).c_str(),
         vote_msg.replica_idx());
 #endif
-    qc_item.set_sign_x(libBLS::ThresholdUtils::fieldElementToString(reconstructed_sign->X));
-    qc_item.set_sign_y(libBLS::ThresholdUtils::fieldElementToString(reconstructed_sign->Y));
+    if (!use_pq) {
+        qc_item.set_sign_x(libBLS::ThresholdUtils::fieldElementToString(reconstructed_sign->X));
+        qc_item.set_sign_y(libBLS::ThresholdUtils::fieldElementToString(reconstructed_sign->Y));
+    }
     // switch view
     SHARDORA_DEBUG("success new set qc view: %lu, %u_%u_%lu",
         qc_item.view(),
@@ -2298,18 +2315,29 @@ Status Hotstuff::ConstructVoteMsg(
     auto qc_hash = GetQCMsgHash(qc_item);
     std::string sign_x, sign_y;
     ADD_DEBUG_PROCESS_TIMESTAMP();
-    if (crypto()->PartialSign(
-            common::GlobalInfo::Instance()->network_id(),
-            elect_height,
-            qc_hash,
-            &sign_x,
-            &sign_y) != Status::kSuccess) {
-        SHARDORA_ERROR("Sign message is error.");
-        return Status::kError;
-    }
+    if (crypto()->UsePq(elect_height)) {
+        // Post-quantum mode: one individual signature, aggregated by the leader into the QC.
+        std::string pq_sig;
+        if (crypto()->PqPartialSign(qc_hash, &pq_sig) != Status::kSuccess) {
+            SHARDORA_ERROR("pq sign message is error.");
+            return Status::kError;
+        }
 
-    vote_msg->set_sign_x(sign_x);
-    vote_msg->set_sign_y(sign_y);
+        vote_msg->set_pq_sig(pq_sig);
+    } else {
+        if (crypto()->PartialSign(
+                common::GlobalInfo::Instance()->network_id(),
+                elect_height,
+                qc_hash,
+                &sign_x,
+                &sign_y) != Status::kSuccess) {
+            SHARDORA_ERROR("Sign message is error.");
+            return Status::kError;
+        }
+
+        vote_msg->set_sign_x(sign_x);
+        vote_msg->set_sign_y(sign_y);
+    }
     if (!msg_ptr->is_leader) {
         ADD_DEBUG_PROCESS_TIMESTAMP();
         // Use the leader_nonce_map built during addTxsToPool (single traversal).

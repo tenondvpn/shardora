@@ -14,6 +14,13 @@ message QcItem {
     optional uint32 network_id = 8;
     optional uint32 pool_index = 9;
     optional uint64 tm_height = 10;
+    // Post-quantum QC (see docs/LWE_SIS_PQ_THRESHOLD_DESIGN.md). Empty pq_suite means a BLS QC.
+    // When set, sign_x carries a decimal placeholder derived from pq_proof so that existing
+    // has_sign_x()/sign_x().empty() checks keep working; the real signature is in pq_proof.
+    optional bytes pq_suite = 11;
+    optional bytes pq_signers = 12;   // bitmap over the slot table, bit i = position i signed
+    optional bytes pq_proof = 13;
+    optional uint64 pq_slot_epoch = 14;  // slot-table epoch the signers are checked against
 }
 
 message ViewBlockItem {

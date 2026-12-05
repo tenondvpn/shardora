@@ -482,18 +482,20 @@ const ::google::protobuf::uint32 TableStruct::offsets[] GOOGLE_PROTOBUF_ATTRIBUT
   GOOGLE_PROTOBUF_GENERATED_MESSAGE_FIELD_OFFSET(::shardora::bls::protobuf::JoinElectInfo, total_staked_),
   GOOGLE_PROTOBUF_GENERATED_MESSAGE_FIELD_OFFSET(::shardora::bls::protobuf::JoinElectInfo, stake_op_),
   GOOGLE_PROTOBUF_GENERATED_MESSAGE_FIELD_OFFSET(::shardora::bls::protobuf::JoinElectInfo, stake_timestamp_),
-  3,
+  GOOGLE_PROTOBUF_GENERATED_MESSAGE_FIELD_OFFSET(::shardora::bls::protobuf::JoinElectInfo, pq_public_key_),
   4,
-  6,
-  2,
-  0,
   5,
+  7,
+  3,
+  0,
+  6,
   1,
-  8,
   9,
   10,
-  7,
   11,
+  8,
+  12,
+  2,
   GOOGLE_PROTOBUF_GENERATED_MESSAGE_FIELD_OFFSET(::shardora::bls::protobuf::LocalPolynomial, _has_bits_),
   GOOGLE_PROTOBUF_GENERATED_MESSAGE_FIELD_OFFSET(::shardora::bls::protobuf::LocalPolynomial, _internal_metadata_),
   ~0u,  // no _extensions_
@@ -641,20 +643,20 @@ static const ::google::protobuf::internal::MigrationSchema schemas[] GOOGLE_PROT
   { 17, 26, sizeof(::shardora::bls::protobuf::BlsPublicKey)},
   { 30, 37, sizeof(::shardora::bls::protobuf::VerifyVecBrdReq)},
   { 39, 45, sizeof(::shardora::bls::protobuf::JoinElectBlsInfo)},
-  { 46, 63, sizeof(::shardora::bls::protobuf::JoinElectInfo)},
-  { 75, 82, sizeof(::shardora::bls::protobuf::LocalPolynomial)},
-  { 84, 96, sizeof(::shardora::bls::protobuf::LocalBlsItem)},
-  { 103, 109, sizeof(::shardora::bls::protobuf::BlsVerifyValue)},
-  { 110, 117, sizeof(::shardora::bls::protobuf::VerifyVecBrdRes)},
-  { 119, 127, sizeof(::shardora::bls::protobuf::SwapSecKeyItem)},
-  { 130, 136, sizeof(::shardora::bls::protobuf::SwapSecKeyReq)},
-  { 137, 145, sizeof(::shardora::bls::protobuf::SwapSecKeyRes)},
-  { 148, 154, sizeof(::shardora::bls::protobuf::AgainstParticipant)},
-  { 155, 166, sizeof(::shardora::bls::protobuf::FinishBroadcast)},
-  { 172, 178, sizeof(::shardora::bls::protobuf::CheckVerfiyReq)},
-  { 179, 185, sizeof(::shardora::bls::protobuf::CheckSwapKeyReq)},
-  { 186, 193, sizeof(::shardora::bls::protobuf::FinishSyncRequest)},
-  { 195, 208, sizeof(::shardora::bls::protobuf::BlsMessage)},
+  { 46, 64, sizeof(::shardora::bls::protobuf::JoinElectInfo)},
+  { 77, 84, sizeof(::shardora::bls::protobuf::LocalPolynomial)},
+  { 86, 98, sizeof(::shardora::bls::protobuf::LocalBlsItem)},
+  { 105, 111, sizeof(::shardora::bls::protobuf::BlsVerifyValue)},
+  { 112, 119, sizeof(::shardora::bls::protobuf::VerifyVecBrdRes)},
+  { 121, 129, sizeof(::shardora::bls::protobuf::SwapSecKeyItem)},
+  { 132, 138, sizeof(::shardora::bls::protobuf::SwapSecKeyReq)},
+  { 139, 147, sizeof(::shardora::bls::protobuf::SwapSecKeyRes)},
+  { 150, 156, sizeof(::shardora::bls::protobuf::AgainstParticipant)},
+  { 157, 168, sizeof(::shardora::bls::protobuf::FinishBroadcast)},
+  { 174, 180, sizeof(::shardora::bls::protobuf::CheckVerfiyReq)},
+  { 181, 187, sizeof(::shardora::bls::protobuf::CheckSwapKeyReq)},
+  { 188, 195, sizeof(::shardora::bls::protobuf::FinishSyncRequest)},
+  { 197, 210, sizeof(::shardora::bls::protobuf::BlsMessage)},
 };
 
 static ::google::protobuf::Message const * const file_default_instances[] = {
@@ -709,7 +711,7 @@ void AddDescriptorsImpl() {
       "dora.bls.protobuf.VerifyVecItem\022\022\n\nchang"
       "e_idx\030\002 \001(\r\"M\n\020JoinElectBlsInfo\0229\n\013verif"
       "ied_g2\030\001 \001(\0132$.shardora.bls.protobuf.Ver"
-      "ifyVecItem\"\333\002\n\rJoinElectInfo\022\020\n\010shard_id"
+      "ifyVecItem\"\362\002\n\rJoinElectInfo\022\020\n\010shard_id"
       "\030\001 \001(\r\022\022\n\nmember_idx\030\002 \001(\r\022\022\n\nchange_idx"
       "\030\003 \001(\r\0226\n\006g2_req\030\004 \001(\0132&.shardora.bls.pr"
       "otobuf.VerifyVecBrdReq\022\014\n\004addr\030\005 \001(\014\022\r\n\005"
@@ -718,49 +720,50 @@ void AddDescriptorsImpl() {
       "\004\022\024\n\014total_staked\030\n \001(\004\022F\n\010stake_op\030\013 \001("
       "\0162%.shardora.bls.protobuf.StakeOperation"
       ":\rSTAKE_OP_NONE\022\027\n\017stake_timestamp\030\014 \001(\004"
-      "\"<\n\017LocalPolynomial\022\022\n\npolynomial\030\001 \003(\014\022"
-      "\025\n\nchange_idx\030\002 \001(\r:\0010\"\361\001\n\014LocalBlsItem\022"
-      "\022\n\npolynomial\030\001 \003(\014\022\031\n\021local_private_key"
-      "\030\002 \001(\014\0228\n\nverify_vec\030\003 \003(\0132$.shardora.bl"
-      "s.protobuf.VerifyVecItem\022\032\n\022local_secrit"
-      "y_keys\030\004 \003(\014\022:\n\rcommon_pubkey\030\005 \003(\0132#.sh"
-      "ardora.bls.protobuf.BlsPublicKey\022\017\n\007vali"
-      "d_t\030\006 \001(\r\022\017\n\007valid_n\030\007 \001(\r\"J\n\016BlsVerifyV"
-      "alue\0228\n\nverify_vec\030\001 \003(\0132$.shardora.bls."
-      "protobuf.VerifyVecItem\"9\n\017VerifyVecBrdRe"
-      "s\022\021\n\tpublic_ip\030\001 \001(\014\022\023\n\013public_port\030\002 \001("
-      "\r\"k\n\016SwapSecKeyItem\022\017\n\007sec_key\030\001 \001(\014\022\023\n\013"
-      "sec_key_len\030\002 \001(\r\0223\n\006old_g2\030\003 \001(\0132#.shar"
-      "dora.bls.protobuf.BlsPublicKey\"D\n\rSwapSe"
-      "cKeyReq\0223\n\004keys\030\001 \003(\0132%.shardora.bls.pro"
-      "tobuf.SwapSecKeyItem\"D\n\rSwapSecKeyRes\022\r\n"
-      "\005index\030\001 \001(\r\022\017\n\007sec_key\030\002 \001(\014\022\023\n\013sec_key"
-      "_len\030\003 \001(\r\"+\n\022AgainstParticipant\022\025\n\ragai"
-      "nst_index\030\001 \001(\r\"\316\001\n\017FinishBroadcast\022\016\n\006b"
-      "itmap\030\001 \003(\004\0223\n\006pubkey\030\002 \001(\0132#.shardora.b"
-      "ls.protobuf.BlsPublicKey\022:\n\rcommon_pubke"
-      "y\030\003 \001(\0132#.shardora.bls.protobuf.BlsPubli"
-      "cKey\022\022\n\nnetwork_id\030\004 \001(\r\022\022\n\nbls_sign_x\030\005"
-      " \001(\014\022\022\n\nbls_sign_y\030\006 \001(\014\"\037\n\016CheckVerfiyR"
-      "eq\022\r\n\005index\030\001 \001(\r\" \n\017CheckSwapKeyReq\022\r\n\005"
-      "index\030\001 \001(\r\"@\n\021FinishSyncRequest\022\022\n\nnetw"
-      "ork_id\030\001 \001(\r\022\027\n\017missing_indices\030\002 \003(\r\"\250\003"
-      "\n\nBlsMessage\022:\n\nverify_brd\030\001 \001(\0132&.shard"
-      "ora.bls.protobuf.VerifyVecBrdReq\0226\n\010swap"
-      "_req\030\002 \001(\0132$.shardora.bls.protobuf.SwapS"
-      "ecKeyReq\022:\n\nfinish_req\030\003 \001(\0132&.shardora."
-      "bls.protobuf.FinishBroadcast\022\?\n\020check_ve"
-      "rify_req\030\004 \001(\0132%.shardora.bls.protobuf.C"
-      "heckVerfiyReq\022A\n\021check_swapkey_req\030\005 \001(\013"
-      "2&.shardora.bls.protobuf.CheckSwapKeyReq"
-      "\022\r\n\005index\030\006 \001(\r\022\024\n\014elect_height\030\007 \001(\004\022A\n"
-      "\017finish_sync_req\030\010 \001(\0132(.shardora.bls.pr"
-      "otobuf.FinishSyncRequest*L\n\016StakeOperati"
-      "on\022\021\n\rSTAKE_OP_NONE\020\000\022\022\n\016STAKE_OP_STAKE\020"
-      "\001\022\023\n\017STAKE_OP_REDEEM\020\002"
+      "\022\025\n\rpq_public_key\030\r \001(\014\"<\n\017LocalPolynomi"
+      "al\022\022\n\npolynomial\030\001 \003(\014\022\025\n\nchange_idx\030\002 \001"
+      "(\r:\0010\"\361\001\n\014LocalBlsItem\022\022\n\npolynomial\030\001 \003"
+      "(\014\022\031\n\021local_private_key\030\002 \001(\014\0228\n\nverify_"
+      "vec\030\003 \003(\0132$.shardora.bls.protobuf.Verify"
+      "VecItem\022\032\n\022local_secrity_keys\030\004 \003(\014\022:\n\rc"
+      "ommon_pubkey\030\005 \003(\0132#.shardora.bls.protob"
+      "uf.BlsPublicKey\022\017\n\007valid_t\030\006 \001(\r\022\017\n\007vali"
+      "d_n\030\007 \001(\r\"J\n\016BlsVerifyValue\0228\n\nverify_ve"
+      "c\030\001 \003(\0132$.shardora.bls.protobuf.VerifyVe"
+      "cItem\"9\n\017VerifyVecBrdRes\022\021\n\tpublic_ip\030\001 "
+      "\001(\014\022\023\n\013public_port\030\002 \001(\r\"k\n\016SwapSecKeyIt"
+      "em\022\017\n\007sec_key\030\001 \001(\014\022\023\n\013sec_key_len\030\002 \001(\r"
+      "\0223\n\006old_g2\030\003 \001(\0132#.shardora.bls.protobuf"
+      ".BlsPublicKey\"D\n\rSwapSecKeyReq\0223\n\004keys\030\001"
+      " \003(\0132%.shardora.bls.protobuf.SwapSecKeyI"
+      "tem\"D\n\rSwapSecKeyRes\022\r\n\005index\030\001 \001(\r\022\017\n\007s"
+      "ec_key\030\002 \001(\014\022\023\n\013sec_key_len\030\003 \001(\r\"+\n\022Aga"
+      "instParticipant\022\025\n\ragainst_index\030\001 \001(\r\"\316"
+      "\001\n\017FinishBroadcast\022\016\n\006bitmap\030\001 \003(\004\0223\n\006pu"
+      "bkey\030\002 \001(\0132#.shardora.bls.protobuf.BlsPu"
+      "blicKey\022:\n\rcommon_pubkey\030\003 \001(\0132#.shardor"
+      "a.bls.protobuf.BlsPublicKey\022\022\n\nnetwork_i"
+      "d\030\004 \001(\r\022\022\n\nbls_sign_x\030\005 \001(\014\022\022\n\nbls_sign_"
+      "y\030\006 \001(\014\"\037\n\016CheckVerfiyReq\022\r\n\005index\030\001 \001(\r"
+      "\" \n\017CheckSwapKeyReq\022\r\n\005index\030\001 \001(\r\"@\n\021Fi"
+      "nishSyncRequest\022\022\n\nnetwork_id\030\001 \001(\r\022\027\n\017m"
+      "issing_indices\030\002 \003(\r\"\250\003\n\nBlsMessage\022:\n\nv"
+      "erify_brd\030\001 \001(\0132&.shardora.bls.protobuf."
+      "VerifyVecBrdReq\0226\n\010swap_req\030\002 \001(\0132$.shar"
+      "dora.bls.protobuf.SwapSecKeyReq\022:\n\nfinis"
+      "h_req\030\003 \001(\0132&.shardora.bls.protobuf.Fini"
+      "shBroadcast\022\?\n\020check_verify_req\030\004 \001(\0132%."
+      "shardora.bls.protobuf.CheckVerfiyReq\022A\n\021"
+      "check_swapkey_req\030\005 \001(\0132&.shardora.bls.p"
+      "rotobuf.CheckSwapKeyReq\022\r\n\005index\030\006 \001(\r\022\024"
+      "\n\014elect_height\030\007 \001(\004\022A\n\017finish_sync_req\030"
+      "\010 \001(\0132(.shardora.bls.protobuf.FinishSync"
+      "Request*L\n\016StakeOperation\022\021\n\rSTAKE_OP_NO"
+      "NE\020\000\022\022\n\016STAKE_OP_STAKE\020\001\022\023\n\017STAKE_OP_RED"
+      "EEM\020\002"
   };
   ::google::protobuf::DescriptorPool::InternalAddGeneratedFile(
-      descriptor, 2342);
+      descriptor, 2365);
   ::google::protobuf::MessageFactory::InternalRegisterGeneratedFile(
     "protos/bls.proto", &protobuf_RegisterTypes);
   ::protobuf_protos_2felect_2eproto::AddDescriptors();
@@ -2202,6 +2205,7 @@ const int JoinElectInfo::kStakeElectHeightFieldNumber;
 const int JoinElectInfo::kTotalStakedFieldNumber;
 const int JoinElectInfo::kStakeOpFieldNumber;
 const int JoinElectInfo::kStakeTimestampFieldNumber;
+const int JoinElectInfo::kPqPublicKeyFieldNumber;
 #endif  // !defined(_MSC_VER) || _MSC_VER >= 1900
 
 JoinElectInfo::JoinElectInfo()
@@ -2224,6 +2228,10 @@ JoinElectInfo::JoinElectInfo(const JoinElectInfo& from)
   if (from.has_public_key()) {
     public_key_.AssignWithDefault(&::google::protobuf::internal::GetEmptyStringAlreadyInited(), from.public_key_);
   }
+  pq_public_key_.UnsafeSetDefault(&::google::protobuf::internal::GetEmptyStringAlreadyInited());
+  if (from.has_pq_public_key()) {
+    pq_public_key_.AssignWithDefault(&::google::protobuf::internal::GetEmptyStringAlreadyInited(), from.pq_public_key_);
+  }
   if (from.has_g2_req()) {
     g2_req_ = new ::shardora::bls::protobuf::VerifyVecBrdReq(*from.g2_req_);
   } else {
@@ -2238,6 +2246,7 @@ JoinElectInfo::JoinElectInfo(const JoinElectInfo& from)
 void JoinElectInfo::SharedCtor() {
   addr_.UnsafeSetDefault(&::google::protobuf::internal::GetEmptyStringAlreadyInited());
   public_key_.UnsafeSetDefault(&::google::protobuf::internal::GetEmptyStringAlreadyInited());
+  pq_public_key_.UnsafeSetDefault(&::google::protobuf::internal::GetEmptyStringAlreadyInited());
   ::memset(&g2_req_, 0, static_cast<size_t>(
       reinterpret_cast<char*>(&stake_timestamp_) -
       reinterpret_cast<char*>(&g2_req_)) + sizeof(stake_timestamp_));
@@ -2251,6 +2260,7 @@ JoinElectInfo::~JoinElectInfo() {
 void JoinElectInfo::SharedDtor() {
   addr_.DestroyNoArena(&::google::protobuf::internal::GetEmptyStringAlreadyInited());
   public_key_.DestroyNoArena(&::google::protobuf::internal::GetEmptyStringAlreadyInited());
+  pq_public_key_.DestroyNoArena(&::google::protobuf::internal::GetEmptyStringAlreadyInited());
   if (this != internal_default_instance()) delete g2_req_;
 }
 
@@ -2275,7 +2285,7 @@ void JoinElectInfo::Clear() {
   (void) cached_has_bits;
 
   cached_has_bits = _has_bits_[0];
-  if (cached_has_bits & 7u) {
+  if (cached_has_bits & 15u) {
     if (cached_has_bits & 0x00000001u) {
       addr_.ClearNonDefaultToEmptyNoArena();
     }
@@ -2283,19 +2293,22 @@ void JoinElectInfo::Clear() {
       public_key_.ClearNonDefaultToEmptyNoArena();
     }
     if (cached_has_bits & 0x00000004u) {
+      pq_public_key_.ClearNonDefaultToEmptyNoArena();
+    }
+    if (cached_has_bits & 0x00000008u) {
       GOOGLE_DCHECK(g2_req_ != NULL);
       g2_req_->Clear();
     }
   }
-  if (cached_has_bits & 248u) {
+  if (cached_has_bits & 240u) {
     ::memset(&shard_id_, 0, static_cast<size_t>(
-        reinterpret_cast<char*>(&stake_op_) -
-        reinterpret_cast<char*>(&shard_id_)) + sizeof(stake_op_));
+        reinterpret_cast<char*>(&change_idx_) -
+        reinterpret_cast<char*>(&shard_id_)) + sizeof(change_idx_));
   }
-  if (cached_has_bits & 3840u) {
-    ::memset(&stake_amount_, 0, static_cast<size_t>(
+  if (cached_has_bits & 7936u) {
+    ::memset(&stake_op_, 0, static_cast<size_t>(
         reinterpret_cast<char*>(&stake_timestamp_) -
-        reinterpret_cast<char*>(&stake_amount_)) + sizeof(stake_timestamp_));
+        reinterpret_cast<char*>(&stake_op_)) + sizeof(stake_timestamp_));
   }
   _has_bits_.Clear();
   _internal_metadata_.Clear();
@@ -2479,6 +2492,18 @@ bool JoinElectInfo::MergePartialFromCodedStream(
         break;
       }
 
+      // optional bytes pq_public_key = 13;
+      case 13: {
+        if (static_cast< ::google::protobuf::uint8>(tag) ==
+            static_cast< ::google::protobuf::uint8>(106u /* 106 & 0xFF */)) {
+          DO_(::google::protobuf::internal::WireFormatLite::ReadBytes(
+                input, this->mutable_pq_public_key()));
+        } else {
+          goto handle_unusual;
+        }
+        break;
+      }
+
       default: {
       handle_unusual:
         if (tag == 0) {
@@ -2507,22 +2532,22 @@ void JoinElectInfo::SerializeWithCachedSizes(
 
   cached_has_bits = _has_bits_[0];
   // optional uint32 shard_id = 1;
-  if (cached_has_bits & 0x00000008u) {
+  if (cached_has_bits & 0x00000010u) {
     ::google::protobuf::internal::WireFormatLite::WriteUInt32(1, this->shard_id(), output);
   }
 
   // optional uint32 member_idx = 2;
-  if (cached_has_bits & 0x00000010u) {
+  if (cached_has_bits & 0x00000020u) {
     ::google::protobuf::internal::WireFormatLite::WriteUInt32(2, this->member_idx(), output);
   }
 
   // optional uint32 change_idx = 3;
-  if (cached_has_bits & 0x00000040u) {
+  if (cached_has_bits & 0x00000080u) {
     ::google::protobuf::internal::WireFormatLite::WriteUInt32(3, this->change_idx(), output);
   }
 
   // optional .shardora.bls.protobuf.VerifyVecBrdReq g2_req = 4;
-  if (cached_has_bits & 0x00000004u) {
+  if (cached_has_bits & 0x00000008u) {
     ::google::protobuf::internal::WireFormatLite::WriteMessageMaybeToArray(
       4, this->_internal_g2_req(), output);
   }
@@ -2534,7 +2559,7 @@ void JoinElectInfo::SerializeWithCachedSizes(
   }
 
   // optional uint64 stoke = 6;
-  if (cached_has_bits & 0x00000020u) {
+  if (cached_has_bits & 0x00000040u) {
     ::google::protobuf::internal::WireFormatLite::WriteUInt64(6, this->stoke(), output);
   }
 
@@ -2545,29 +2570,35 @@ void JoinElectInfo::SerializeWithCachedSizes(
   }
 
   // optional uint64 stake_amount = 8;
-  if (cached_has_bits & 0x00000100u) {
+  if (cached_has_bits & 0x00000200u) {
     ::google::protobuf::internal::WireFormatLite::WriteUInt64(8, this->stake_amount(), output);
   }
 
   // optional uint64 stake_elect_height = 9;
-  if (cached_has_bits & 0x00000200u) {
+  if (cached_has_bits & 0x00000400u) {
     ::google::protobuf::internal::WireFormatLite::WriteUInt64(9, this->stake_elect_height(), output);
   }
 
   // optional uint64 total_staked = 10;
-  if (cached_has_bits & 0x00000400u) {
+  if (cached_has_bits & 0x00000800u) {
     ::google::protobuf::internal::WireFormatLite::WriteUInt64(10, this->total_staked(), output);
   }
 
   // optional .shardora.bls.protobuf.StakeOperation stake_op = 11 [default = STAKE_OP_NONE];
-  if (cached_has_bits & 0x00000080u) {
+  if (cached_has_bits & 0x00000100u) {
     ::google::protobuf::internal::WireFormatLite::WriteEnum(
       11, this->stake_op(), output);
   }
 
   // optional uint64 stake_timestamp = 12;
-  if (cached_has_bits & 0x00000800u) {
+  if (cached_has_bits & 0x00001000u) {
     ::google::protobuf::internal::WireFormatLite::WriteUInt64(12, this->stake_timestamp(), output);
+  }
+
+  // optional bytes pq_public_key = 13;
+  if (cached_has_bits & 0x00000004u) {
+    ::google::protobuf::internal::WireFormatLite::WriteBytesMaybeAliased(
+      13, this->pq_public_key(), output);
   }
 
   if (_internal_metadata_.have_unknown_fields()) {
@@ -2586,22 +2617,22 @@ void JoinElectInfo::SerializeWithCachedSizes(
 
   cached_has_bits = _has_bits_[0];
   // optional uint32 shard_id = 1;
-  if (cached_has_bits & 0x00000008u) {
+  if (cached_has_bits & 0x00000010u) {
     target = ::google::protobuf::internal::WireFormatLite::WriteUInt32ToArray(1, this->shard_id(), target);
   }
 
   // optional uint32 member_idx = 2;
-  if (cached_has_bits & 0x00000010u) {
+  if (cached_has_bits & 0x00000020u) {
     target = ::google::protobuf::internal::WireFormatLite::WriteUInt32ToArray(2, this->member_idx(), target);
   }
 
   // optional uint32 change_idx = 3;
-  if (cached_has_bits & 0x00000040u) {
+  if (cached_has_bits & 0x00000080u) {
     target = ::google::protobuf::internal::WireFormatLite::WriteUInt32ToArray(3, this->change_idx(), target);
   }
 
   // optional .shardora.bls.protobuf.VerifyVecBrdReq g2_req = 4;
-  if (cached_has_bits & 0x00000004u) {
+  if (cached_has_bits & 0x00000008u) {
     target = ::google::protobuf::internal::WireFormatLite::
       InternalWriteMessageToArray(
         4, this->_internal_g2_req(), deterministic, target);
@@ -2615,7 +2646,7 @@ void JoinElectInfo::SerializeWithCachedSizes(
   }
 
   // optional uint64 stoke = 6;
-  if (cached_has_bits & 0x00000020u) {
+  if (cached_has_bits & 0x00000040u) {
     target = ::google::protobuf::internal::WireFormatLite::WriteUInt64ToArray(6, this->stoke(), target);
   }
 
@@ -2627,29 +2658,36 @@ void JoinElectInfo::SerializeWithCachedSizes(
   }
 
   // optional uint64 stake_amount = 8;
-  if (cached_has_bits & 0x00000100u) {
+  if (cached_has_bits & 0x00000200u) {
     target = ::google::protobuf::internal::WireFormatLite::WriteUInt64ToArray(8, this->stake_amount(), target);
   }
 
   // optional uint64 stake_elect_height = 9;
-  if (cached_has_bits & 0x00000200u) {
+  if (cached_has_bits & 0x00000400u) {
     target = ::google::protobuf::internal::WireFormatLite::WriteUInt64ToArray(9, this->stake_elect_height(), target);
   }
 
   // optional uint64 total_staked = 10;
-  if (cached_has_bits & 0x00000400u) {
+  if (cached_has_bits & 0x00000800u) {
     target = ::google::protobuf::internal::WireFormatLite::WriteUInt64ToArray(10, this->total_staked(), target);
   }
 
   // optional .shardora.bls.protobuf.StakeOperation stake_op = 11 [default = STAKE_OP_NONE];
-  if (cached_has_bits & 0x00000080u) {
+  if (cached_has_bits & 0x00000100u) {
     target = ::google::protobuf::internal::WireFormatLite::WriteEnumToArray(
       11, this->stake_op(), target);
   }
 
   // optional uint64 stake_timestamp = 12;
-  if (cached_has_bits & 0x00000800u) {
+  if (cached_has_bits & 0x00001000u) {
     target = ::google::protobuf::internal::WireFormatLite::WriteUInt64ToArray(12, this->stake_timestamp(), target);
+  }
+
+  // optional bytes pq_public_key = 13;
+  if (cached_has_bits & 0x00000004u) {
+    target =
+      ::google::protobuf::internal::WireFormatLite::WriteBytesToArray(
+        13, this->pq_public_key(), target);
   }
 
   if (_internal_metadata_.have_unknown_fields()) {
@@ -2682,6 +2720,13 @@ size_t JoinElectInfo::ByteSizeLong() const {
       total_size += 1 +
         ::google::protobuf::internal::WireFormatLite::BytesSize(
           this->public_key());
+    }
+
+    // optional bytes pq_public_key = 13;
+    if (has_pq_public_key()) {
+      total_size += 1 +
+        ::google::protobuf::internal::WireFormatLite::BytesSize(
+          this->pq_public_key());
     }
 
     // optional .shardora.bls.protobuf.VerifyVecBrdReq g2_req = 4;
@@ -2719,14 +2764,14 @@ size_t JoinElectInfo::ByteSizeLong() const {
           this->change_idx());
     }
 
+  }
+  if (_has_bits_[8 / 32] & 7936u) {
     // optional .shardora.bls.protobuf.StakeOperation stake_op = 11 [default = STAKE_OP_NONE];
     if (has_stake_op()) {
       total_size += 1 +
         ::google::protobuf::internal::WireFormatLite::EnumSize(this->stake_op());
     }
 
-  }
-  if (_has_bits_[8 / 32] & 3840u) {
     // optional uint64 stake_amount = 8;
     if (has_stake_amount()) {
       total_size += 1 +
@@ -2794,36 +2839,40 @@ void JoinElectInfo::MergeFrom(const JoinElectInfo& from) {
       public_key_.AssignWithDefault(&::google::protobuf::internal::GetEmptyStringAlreadyInited(), from.public_key_);
     }
     if (cached_has_bits & 0x00000004u) {
-      mutable_g2_req()->::shardora::bls::protobuf::VerifyVecBrdReq::MergeFrom(from.g2_req());
+      set_has_pq_public_key();
+      pq_public_key_.AssignWithDefault(&::google::protobuf::internal::GetEmptyStringAlreadyInited(), from.pq_public_key_);
     }
     if (cached_has_bits & 0x00000008u) {
-      shard_id_ = from.shard_id_;
+      mutable_g2_req()->::shardora::bls::protobuf::VerifyVecBrdReq::MergeFrom(from.g2_req());
     }
     if (cached_has_bits & 0x00000010u) {
-      member_idx_ = from.member_idx_;
+      shard_id_ = from.shard_id_;
     }
     if (cached_has_bits & 0x00000020u) {
-      stoke_ = from.stoke_;
+      member_idx_ = from.member_idx_;
     }
     if (cached_has_bits & 0x00000040u) {
-      change_idx_ = from.change_idx_;
+      stoke_ = from.stoke_;
     }
     if (cached_has_bits & 0x00000080u) {
-      stake_op_ = from.stake_op_;
+      change_idx_ = from.change_idx_;
     }
     _has_bits_[0] |= cached_has_bits;
   }
-  if (cached_has_bits & 3840u) {
+  if (cached_has_bits & 7936u) {
     if (cached_has_bits & 0x00000100u) {
-      stake_amount_ = from.stake_amount_;
+      stake_op_ = from.stake_op_;
     }
     if (cached_has_bits & 0x00000200u) {
-      stake_elect_height_ = from.stake_elect_height_;
+      stake_amount_ = from.stake_amount_;
     }
     if (cached_has_bits & 0x00000400u) {
-      total_staked_ = from.total_staked_;
+      stake_elect_height_ = from.stake_elect_height_;
     }
     if (cached_has_bits & 0x00000800u) {
+      total_staked_ = from.total_staked_;
+    }
+    if (cached_has_bits & 0x00001000u) {
       stake_timestamp_ = from.stake_timestamp_;
     }
     _has_bits_[0] |= cached_has_bits;
@@ -2857,6 +2906,8 @@ void JoinElectInfo::InternalSwap(JoinElectInfo* other) {
   addr_.Swap(&other->addr_, &::google::protobuf::internal::GetEmptyStringAlreadyInited(),
     GetArenaNoVirtual());
   public_key_.Swap(&other->public_key_, &::google::protobuf::internal::GetEmptyStringAlreadyInited(),
+    GetArenaNoVirtual());
+  pq_public_key_.Swap(&other->pq_public_key_, &::google::protobuf::internal::GetEmptyStringAlreadyInited(),
     GetArenaNoVirtual());
   swap(g2_req_, other->g2_req_);
   swap(shard_id_, other->shard_id_);

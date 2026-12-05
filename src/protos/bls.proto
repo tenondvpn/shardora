@@ -47,6 +47,7 @@ message JoinElectInfo {
     optional uint64 total_staked = 10;  // Total staked amount (accumulated from all stakes)
     optional StakeOperation stake_op = 11 [default = STAKE_OP_NONE];  // Stake operation type
     optional uint64 stake_timestamp = 12;  // Stake timestamp for lock period calculation
+    optional bytes pq_public_key = 13;  // Post-quantum verification key for this member's slot (optional)
 }
 
 message LocalPolynomial {

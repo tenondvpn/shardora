@@ -663,10 +663,13 @@ void BlockManager::CreateLocalToTx(
         pools::protobuf::kConsensusLocalTos, 
         pool_index);
     auto tx = msg_ptr->header.mutable_tx_proto();
+    // A post-quantum QC is not unique for a block (different quorums give different bytes), so
+    // its signature bytes must not enter a key every node has to derive identically.
+    const bool pq_qc = view_block.qc().has_pq_suite() && !view_block.qc().pq_suite().empty();
     std::string uinique_tx_str = common::Hash::keccak256(
         view_block.qc().view_block_hash() +
-        view_block.qc().sign_x() +
-        view_block.qc().sign_y() +
+        (pq_qc ? std::string() : view_block.qc().sign_x()) +
+        (pq_qc ? std::string() : view_block.qc().sign_y()) +
         to_tx_item.des() +
         (to_tx_item.has_base_root_address() ? to_tx_item.base_root_address() : std::string()));
     tx->set_key(uinique_tx_str);

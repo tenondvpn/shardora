@@ -200,6 +200,12 @@ Status HotstuffManager::VerifyViewBlockWithCommitQC(const view_block::protobuf::
     //     return Status::kInvalidArgument;
     // }
 
+    // A post-quantum QC is not a pairing signature; it is checked by Crypto::VerifyQC.
+    if (vblock.qc().has_pq_suite() && !vblock.qc().pq_suite().empty()) {
+        auto hf_pq = hotstuff(vblock.qc().pool_index());
+        return hf_pq->crypto()->VerifyQC(vblock.qc().network_id(), vblock.qc());
+    }
+
     libff::alt_bn128_G1 sign = libff::alt_bn128_G1::zero();
     try {
         if (vblock.qc().sign_x() != "") {

@@ -254,6 +254,16 @@ Status Crypto::VerifyThresSign(
 Status Crypto::VerifyQC(
         uint32_t sharding_id,
         const QC& qc) {
+    // A QC carrying a post-quantum suite is verified by the PQ path only; every other QC keeps
+    // going through the BLS code below, whatever the switch says.
+    if (qc.has_pq_suite() && !qc.pq_suite().empty()) {
+        if (!pq::PqSwitch::Instance()->UseForElectHeight(qc.elect_height())) {
+            return Status::kBlsVerifyFailed;
+        }
+
+        return PqVerifyQC(qc);
+    }
+
     auto msg_hash = GetQCMsgHash(qc);
     libff::alt_bn128_G1 bls_sign;
     try {
@@ -288,6 +298,14 @@ Status Crypto::VerifyQC(
 Status Crypto::VerifyTC(
         uint32_t sharding_id,
         const TC& tc) {
+    if (tc.has_pq_suite() && !tc.pq_suite().empty()) {
+        if (!pq::PqSwitch::Instance()->UseForElectHeight(tc.elect_height())) {
+            return Status::kBlsVerifyFailed;
+        }
+
+        return PqVerifyQC(tc);
+    }
+
     libff::alt_bn128_G1 bls_sign;
     try {
         bls_sign.X = libff::alt_bn128_Fq(tc.sign_x().c_str());
@@ -375,6 +393,111 @@ Status Crypto::VerifyMessage(const transport::MessagePtr& msg_ptr) {
             msg_ptr->header.sign()) != security::kSecuritySuccess) {
         SHARDORA_DEBUG("verify leader sign failed: %s", common::Encode::HexEncode(mem_ptr->id).c_str());
         return Status::kError;
+    }
+
+    return Status::kSuccess;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Post-quantum path. Nothing below is reachable unless pq::PqSwitch is on and a PqCrypto is set.
+// ---------------------------------------------------------------------------------------------
+
+Status Crypto::PqPartialSign(const HashStr& msg_hash, std::string* pq_sig) {
+    auto pq = pq_crypto();
+    if (pq == nullptr || !pq->HasLocal()) {
+        return Status::kError;
+    }
+
+    if (!pq->SignVote(msg_hash, pq_sig)) {
+        SHARDORA_ERROR("pq sign vote failed");
+        return Status::kError;
+    }
+
+    return Status::kSuccess;
+}
+
+Status Crypto::PqAddVoteAndAggregate(
+        uint64_t elect_height,
+        View view,
+        const HashStr& msg_hash,
+        uint32_t member_idx,
+        const std::string& pq_sig,
+        QC* qc) {
+    auto pq = pq_crypto();
+    if (pq == nullptr) {
+        return Status::kError;
+    }
+
+    // The QC is checked against the slot table in force for this elect height. The table's
+    // epoch is what the signers are validated against, and it travels inside the QC.
+    pq::SlotTable table;
+    if (!pq->GetSlotTable(&table)) {
+        return Status::kElectItemNotFound;
+    }
+
+    // The vote names the voter by election member index; the slot table is indexed by position.
+    auto elect_item = GetElectItem(common::GlobalInfo::Instance()->network_id(), elect_height);
+    if (!elect_item) {
+        return Status::kElectItemNotFound;
+    }
+
+    auto member = elect_item->GetMemberByIdx(member_idx);
+    uint32_t position = 0;
+    if (!member || !table.FindPosition(member->id, &position)) {
+        SHARDORA_WARN("pq vote from a member without a slot, member: %u, elect_height: %lu",
+            member_idx, elect_height);
+        return Status::kError;
+    }
+
+    pq::PqAggregate agg;
+    auto res = pq->AddVote(table.epoch(), view, msg_hash, position, pq_sig, &agg);
+    switch (res) {
+    case pq::PqCrypto::kAdded:
+    case pq::PqCrypto::kDuplicate:
+        return Status::kBlsVerifyWaiting;
+    case pq::PqCrypto::kInvalid:
+        SHARDORA_WARN("pq vote invalid, member: %u, view: %lu, elect_height: %lu",
+            member_idx, view, elect_height);
+        return Status::kError;
+    case pq::PqCrypto::kQuorum:
+        break;
+    }
+
+    qc->set_pq_suite(pq::kPqSuiteName);
+    qc->set_pq_signers(std::string(
+        reinterpret_cast<const char*>(agg.signer_bitmap.data()), agg.signer_bitmap.size()));
+    qc->set_pq_proof(agg.proof);
+    qc->set_pq_slot_epoch(table.epoch());
+    qc->set_sign_x(pq::PqCrypto::MakeSignXPlaceholder(pq::kPqSuiteName, agg));
+    qc->set_sign_y("0");
+    return Status::kSuccess;
+}
+
+Status Crypto::PqVerifyQC(const QC& qc) {
+    auto pq = pq_crypto();
+    if (pq == nullptr) {
+        return Status::kElectItemNotFound;
+    }
+
+    if (qc.pq_suite() != pq::kPqSuiteName || !qc.has_pq_proof() || !qc.has_pq_signers() ||
+            !qc.has_pq_slot_epoch()) {
+        return Status::kBlsVerifyFailed;
+    }
+
+    pq::PqAggregate agg;
+    agg.signer_bitmap.assign(qc.pq_signers().begin(), qc.pq_signers().end());
+    agg.proof = qc.pq_proof();
+    // The placeholder must match the proof, otherwise a QC could carry one proof and advertise
+    // another through sign_x (which is what the storage and sync code look at).
+    if (qc.sign_x() != pq::PqCrypto::MakeSignXPlaceholder(qc.pq_suite(), agg)) {
+        return Status::kBlsVerifyFailed;
+    }
+
+    uint32_t signers = 0;
+    if (!pq->VerifyQc(qc.pq_slot_epoch(), GetQCMsgHash(qc), agg, &signers)) {
+        SHARDORA_ERROR("pq verify qc failed, view: %lu, elect height: %lu, slot epoch: %lu",
+            qc.view(), qc.elect_height(), qc.pq_slot_epoch());
+        return Status::kBlsVerifyFailed;
     }
 
     return Status::kSuccess;

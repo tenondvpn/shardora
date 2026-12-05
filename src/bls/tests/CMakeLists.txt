@@ -16,6 +16,7 @@ add_executable(bls_test ${bls_test_src})
 add_dependencies(bls_test bls)
 target_link_libraries(bls_test PRIVATE bls network gtest gtest_main gmock gmock_main network
     consensus
+    pq
     sync
     shardoravm
     block

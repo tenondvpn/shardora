@@ -881,6 +881,21 @@ class VoteMsg : public ::google::protobuf::Message /* @@protoc_insertion_point(c
   ::std::string* release_sign_y();
   void set_allocated_sign_y(::std::string* sign_y);
 
+  // optional bytes pq_sig = 11;
+  bool has_pq_sig() const;
+  void clear_pq_sig();
+  static const int kPqSigFieldNumber = 11;
+  const ::std::string& pq_sig() const;
+  void set_pq_sig(const ::std::string& value);
+  #if LANG_CXX11
+  void set_pq_sig(::std::string&& value);
+  #endif
+  void set_pq_sig(const char* value);
+  void set_pq_sig(const void* value, size_t size);
+  ::std::string* mutable_pq_sig();
+  ::std::string* release_pq_sig();
+  void set_allocated_pq_sig(::std::string* pq_sig);
+
   // optional .shardora.view_block.protobuf.AggregateSig partial_sig = 7;
   bool has_partial_sig() const;
   void clear_partial_sig();
@@ -948,6 +963,8 @@ class VoteMsg : public ::google::protobuf::Message /* @@protoc_insertion_point(c
   void clear_has_leader_idx();
   void set_has_tm_height();
   void clear_has_tm_height();
+  void set_has_pq_sig();
+  void clear_has_pq_sig();
 
   ::google::protobuf::internal::InternalMetadataWithArena _internal_metadata_;
   ::google::protobuf::internal::HasBits<1> _has_bits_;
@@ -956,6 +973,7 @@ class VoteMsg : public ::google::protobuf::Message /* @@protoc_insertion_point(c
   ::google::protobuf::internal::ArenaStringPtr view_block_hash_;
   ::google::protobuf::internal::ArenaStringPtr sign_x_;
   ::google::protobuf::internal::ArenaStringPtr sign_y_;
+  ::google::protobuf::internal::ArenaStringPtr pq_sig_;
   ::shardora::view_block::protobuf::AggregateSig* partial_sig_;
   ::google::protobuf::uint64 view_;
   ::google::protobuf::uint64 elect_height_;
@@ -1980,13 +1998,13 @@ inline void ProposeMsg::set_allocated_tx_propose(::shardora::hotstuff::protobuf:
 
 // optional uint32 replica_idx = 1;
 inline bool VoteMsg::has_replica_idx() const {
-  return (_has_bits_[0] & 0x00000040u) != 0;
+  return (_has_bits_[0] & 0x00000080u) != 0;
 }
 inline void VoteMsg::set_has_replica_idx() {
-  _has_bits_[0] |= 0x00000040u;
+  _has_bits_[0] |= 0x00000080u;
 }
 inline void VoteMsg::clear_has_replica_idx() {
-  _has_bits_[0] &= ~0x00000040u;
+  _has_bits_[0] &= ~0x00000080u;
 }
 inline void VoteMsg::clear_replica_idx() {
   replica_idx_ = 0u;
@@ -2070,13 +2088,13 @@ inline void VoteMsg::set_allocated_view_block_hash(::std::string* view_block_has
 
 // optional uint64 view = 3;
 inline bool VoteMsg::has_view() const {
-  return (_has_bits_[0] & 0x00000010u) != 0;
+  return (_has_bits_[0] & 0x00000020u) != 0;
 }
 inline void VoteMsg::set_has_view() {
-  _has_bits_[0] |= 0x00000010u;
+  _has_bits_[0] |= 0x00000020u;
 }
 inline void VoteMsg::clear_has_view() {
-  _has_bits_[0] &= ~0x00000010u;
+  _has_bits_[0] &= ~0x00000020u;
 }
 inline void VoteMsg::clear_view() {
   view_ = GOOGLE_ULONGLONG(0);
@@ -2094,13 +2112,13 @@ inline void VoteMsg::set_view(::google::protobuf::uint64 value) {
 
 // optional uint64 elect_height = 4;
 inline bool VoteMsg::has_elect_height() const {
-  return (_has_bits_[0] & 0x00000020u) != 0;
+  return (_has_bits_[0] & 0x00000040u) != 0;
 }
 inline void VoteMsg::set_has_elect_height() {
-  _has_bits_[0] |= 0x00000020u;
+  _has_bits_[0] |= 0x00000040u;
 }
 inline void VoteMsg::clear_has_elect_height() {
-  _has_bits_[0] &= ~0x00000020u;
+  _has_bits_[0] &= ~0x00000040u;
 }
 inline void VoteMsg::clear_elect_height() {
   elect_height_ = GOOGLE_ULONGLONG(0);
@@ -2250,13 +2268,13 @@ inline void VoteMsg::set_allocated_sign_y(::std::string* sign_y) {
 
 // optional .shardora.view_block.protobuf.AggregateSig partial_sig = 7;
 inline bool VoteMsg::has_partial_sig() const {
-  return (_has_bits_[0] & 0x00000008u) != 0;
+  return (_has_bits_[0] & 0x00000010u) != 0;
 }
 inline void VoteMsg::set_has_partial_sig() {
-  _has_bits_[0] |= 0x00000008u;
+  _has_bits_[0] |= 0x00000010u;
 }
 inline void VoteMsg::clear_has_partial_sig() {
-  _has_bits_[0] &= ~0x00000008u;
+  _has_bits_[0] &= ~0x00000010u;
 }
 inline const ::shardora::view_block::protobuf::AggregateSig& VoteMsg::_internal_partial_sig() const {
   return *partial_sig_;
@@ -2331,13 +2349,13 @@ VoteMsg::txs() const {
 
 // optional uint32 leader_idx = 9;
 inline bool VoteMsg::has_leader_idx() const {
-  return (_has_bits_[0] & 0x00000080u) != 0;
+  return (_has_bits_[0] & 0x00000100u) != 0;
 }
 inline void VoteMsg::set_has_leader_idx() {
-  _has_bits_[0] |= 0x00000080u;
+  _has_bits_[0] |= 0x00000100u;
 }
 inline void VoteMsg::clear_has_leader_idx() {
-  _has_bits_[0] &= ~0x00000080u;
+  _has_bits_[0] &= ~0x00000100u;
 }
 inline void VoteMsg::clear_leader_idx() {
   leader_idx_ = 0u;
@@ -2355,13 +2373,13 @@ inline void VoteMsg::set_leader_idx(::google::protobuf::uint32 value) {
 
 // optional uint64 tm_height = 10;
 inline bool VoteMsg::has_tm_height() const {
-  return (_has_bits_[0] & 0x00000100u) != 0;
+  return (_has_bits_[0] & 0x00000200u) != 0;
 }
 inline void VoteMsg::set_has_tm_height() {
-  _has_bits_[0] |= 0x00000100u;
+  _has_bits_[0] |= 0x00000200u;
 }
 inline void VoteMsg::clear_has_tm_height() {
-  _has_bits_[0] &= ~0x00000100u;
+  _has_bits_[0] &= ~0x00000200u;
 }
 inline void VoteMsg::clear_tm_height() {
   tm_height_ = GOOGLE_ULONGLONG(0);
@@ -2375,6 +2393,72 @@ inline void VoteMsg::set_tm_height(::google::protobuf::uint64 value) {
   set_has_tm_height();
   tm_height_ = value;
   // @@protoc_insertion_point(field_set:shardora.hotstuff.protobuf.VoteMsg.tm_height)
+}
+
+// optional bytes pq_sig = 11;
+inline bool VoteMsg::has_pq_sig() const {
+  return (_has_bits_[0] & 0x00000008u) != 0;
+}
+inline void VoteMsg::set_has_pq_sig() {
+  _has_bits_[0] |= 0x00000008u;
+}
+inline void VoteMsg::clear_has_pq_sig() {
+  _has_bits_[0] &= ~0x00000008u;
+}
+inline void VoteMsg::clear_pq_sig() {
+  pq_sig_.ClearToEmptyNoArena(&::google::protobuf::internal::GetEmptyStringAlreadyInited());
+  clear_has_pq_sig();
+}
+inline const ::std::string& VoteMsg::pq_sig() const {
+  // @@protoc_insertion_point(field_get:shardora.hotstuff.protobuf.VoteMsg.pq_sig)
+  return pq_sig_.GetNoArena();
+}
+inline void VoteMsg::set_pq_sig(const ::std::string& value) {
+  set_has_pq_sig();
+  pq_sig_.SetNoArena(&::google::protobuf::internal::GetEmptyStringAlreadyInited(), value);
+  // @@protoc_insertion_point(field_set:shardora.hotstuff.protobuf.VoteMsg.pq_sig)
+}
+#if LANG_CXX11
+inline void VoteMsg::set_pq_sig(::std::string&& value) {
+  set_has_pq_sig();
+  pq_sig_.SetNoArena(
+    &::google::protobuf::internal::GetEmptyStringAlreadyInited(), ::std::move(value));
+  // @@protoc_insertion_point(field_set_rvalue:shardora.hotstuff.protobuf.VoteMsg.pq_sig)
+}
+#endif
+inline void VoteMsg::set_pq_sig(const char* value) {
+  GOOGLE_DCHECK(value != NULL);
+  set_has_pq_sig();
+  pq_sig_.SetNoArena(&::google::protobuf::internal::GetEmptyStringAlreadyInited(), ::std::string(value));
+  // @@protoc_insertion_point(field_set_char:shardora.hotstuff.protobuf.VoteMsg.pq_sig)
+}
+inline void VoteMsg::set_pq_sig(const void* value, size_t size) {
+  set_has_pq_sig();
+  pq_sig_.SetNoArena(&::google::protobuf::internal::GetEmptyStringAlreadyInited(),
+      ::std::string(reinterpret_cast<const char*>(value), size));
+  // @@protoc_insertion_point(field_set_pointer:shardora.hotstuff.protobuf.VoteMsg.pq_sig)
+}
+inline ::std::string* VoteMsg::mutable_pq_sig() {
+  set_has_pq_sig();
+  // @@protoc_insertion_point(field_mutable:shardora.hotstuff.protobuf.VoteMsg.pq_sig)
+  return pq_sig_.MutableNoArena(&::google::protobuf::internal::GetEmptyStringAlreadyInited());
+}
+inline ::std::string* VoteMsg::release_pq_sig() {
+  // @@protoc_insertion_point(field_release:shardora.hotstuff.protobuf.VoteMsg.pq_sig)
+  if (!has_pq_sig()) {
+    return NULL;
+  }
+  clear_has_pq_sig();
+  return pq_sig_.ReleaseNonDefaultNoArena(&::google::protobuf::internal::GetEmptyStringAlreadyInited());
+}
+inline void VoteMsg::set_allocated_pq_sig(::std::string* pq_sig) {
+  if (pq_sig != NULL) {
+    set_has_pq_sig();
+  } else {
+    clear_has_pq_sig();
+  }
+  pq_sig_.SetAllocatedNoArena(&::google::protobuf::internal::GetEmptyStringAlreadyInited(), pq_sig);
+  // @@protoc_insertion_point(field_set_allocated:shardora.hotstuff.protobuf.VoteMsg.pq_sig)
 }
 
 // -------------------------------------------------------------------

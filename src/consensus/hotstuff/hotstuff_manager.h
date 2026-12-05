@@ -60,6 +60,16 @@ using namespace shardora::hotstuff;
 class WaitingTxsPools;
 class HotstuffManager : public Consensus {
 public:
+    // Gives every pool's Crypto the shared post-quantum crypto object. Harmless when the PQ
+    // switch is off: Crypto only consults it when the switch is on.
+    void SetPqCrypto(const std::shared_ptr<pq::PqCrypto>& pq_crypto) {
+        for (uint32_t i = 0; i < common::kInvalidPoolIndex; i++) {
+            if (pool_hotstuff_[i] != nullptr) {
+                pool_hotstuff_[i]->crypto()->SetPqCrypto(pq_crypto);
+            }
+        }
+    }
+
     int Init(
         std::shared_ptr<sync::KeyValueSync>& kv_sync,
         std::shared_ptr<contract::ContractManager>& contract_mgr,

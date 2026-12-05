@@ -1,5 +1,7 @@
 #include "consensus/zbft/join_elect_tx_item.h"
 #include <bls/bls_utils.h>
+#include <pq/pq_switch.h>
+#include <pq/pq_backend.h>
 #include <protos/tx_storage_key.h>
 
 namespace shardora {
@@ -95,6 +97,21 @@ int JoinElectTxItem::HandleTx(
                 common::Encode::HexEncode(from).c_str(),
                 from_balance, block_tx.gas_limit(), block_tx.gas_price());
             break;
+        }
+
+        // Post-quantum mode: the join must carry a well-formed slot verification key. A node
+        // that cannot be given a key would later be unable to hold a position, so it is rejected
+        // here rather than at election time. The size is the only check consensus can make
+        // without running the backend.
+        if (pq::PqSwitch::Instance()->enabled() && join_info.shard_id() != network::kRootCongressNetworkId) {
+            if (!join_info.has_pq_public_key() ||
+                    join_info.pq_public_key().size() != pq::kFalcon512PublicKeySize) {
+                block_tx.set_status(consensus::kConsensusError);
+                SHARDORA_ERROR("pq enabled but join elect has invalid pq public key, addr: %s, size: %u",
+                    common::Encode::HexEncode(from).c_str(),
+                    (uint32_t)join_info.pq_public_key().size());
+                break;
+            }
         }
 
     } while (0);

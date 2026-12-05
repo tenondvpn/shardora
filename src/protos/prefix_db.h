@@ -81,6 +81,9 @@ static const std::string kLatestPoolStatisticTagPrefix = "at\x01";
 static const std::string kViewBlockHashKeyPrefix = "au\x01";
 static const std::string kViewBlockParentHashKeyPrefix = "av\x01";
 static const std::string kAggBlsPrivateKeyPrefix = "ax\x01";
+// Post-quantum slot table (shared, public) and the node's own PQ secret key (encrypted).
+static const std::string kPqSlotTablePrefix = "pq\x01";
+static const std::string kPqSecretKeyPrefix = "pq\x02";
 static const std::string kCommitedGidPrefix = "ay\x01";
 static const std::string kHighViewBlockPrefix = "aw\x01";
 static const std::string kViewBlockVaildParentHash = "ba\x01";
@@ -1783,6 +1786,71 @@ public:
         if (!st.ok()) {
             SHARDORA_FATAL("write block to db failed: %d, status: %s", 1, st.ToString().c_str());
         }
+    }
+
+    // ---- post-quantum slot table and local PQ key (used only when the PQ switch is on) ----
+    void SavePqSlotTable(uint32_t sharding_id, const std::string& serialized) {
+        std::string key = kPqSlotTablePrefix;
+        key.append((char*)&sharding_id, sizeof(sharding_id));
+        auto st = db_->Put(key, serialized);
+        if (!st.ok()) {
+            SHARDORA_FATAL("write pq slot table failed: %s", st.ToString().c_str());
+        }
+    }
+
+    bool GetPqSlotTable(uint32_t sharding_id, std::string* serialized) {
+        std::string key = kPqSlotTablePrefix;
+        key.append((char*)&sharding_id, sizeof(sharding_id));
+        auto st = db_->Get(key, serialized);
+        return st.ok();
+    }
+
+    void SavePqSecretKey(
+            std::shared_ptr<security::Security>& security_ptr,
+            uint32_t sharding_id,
+            uint64_t slot_epoch,
+            const std::string& secret_key) {
+        std::string key = kPqSecretKeyPrefix;
+        key.append(security_ptr->GetAddress());
+        key.append((char*)&sharding_id, sizeof(sharding_id));
+        std::string plain;
+        plain.append((char*)&slot_epoch, sizeof(slot_epoch));
+        plain.append(secret_key);
+        std::string enc_data;
+        if (security_ptr->Encrypt(plain, security_ptr->GetPrikey(), &enc_data) !=
+                security::kSecuritySuccess) {
+            SHARDORA_FATAL("encrypt pq secret key failed");
+            return;
+        }
+
+        auto st = db_->Put(key, enc_data);
+        if (!st.ok()) {
+            SHARDORA_FATAL("write pq secret key failed: %s", st.ToString().c_str());
+        }
+    }
+
+    bool GetPqSecretKey(
+            std::shared_ptr<security::Security>& security_ptr,
+            uint32_t sharding_id,
+            uint64_t* slot_epoch,
+            std::string* secret_key) {
+        std::string key = kPqSecretKeyPrefix;
+        key.append(security_ptr->GetAddress());
+        key.append((char*)&sharding_id, sizeof(sharding_id));
+        std::string enc_data;
+        if (!db_->Get(key, &enc_data).ok()) {
+            return false;
+        }
+
+        std::string plain;
+        if (security_ptr->Decrypt(enc_data, security_ptr->GetPrikey(), &plain) !=
+                security::kSecuritySuccess || plain.size() <= sizeof(uint64_t)) {
+            return false;
+        }
+
+        memcpy(slot_epoch, plain.data(), sizeof(uint64_t));
+        secret_key->assign(plain.data() + sizeof(uint64_t), plain.size() - sizeof(uint64_t));
+        return true;
     }
 
     bool GetAggBlsPrikey(

@@ -913,6 +913,21 @@ class JoinElectInfo : public ::google::protobuf::Message /* @@protoc_insertion_p
   ::std::string* release_public_key();
   void set_allocated_public_key(::std::string* public_key);
 
+  // optional bytes pq_public_key = 13;
+  bool has_pq_public_key() const;
+  void clear_pq_public_key();
+  static const int kPqPublicKeyFieldNumber = 13;
+  const ::std::string& pq_public_key() const;
+  void set_pq_public_key(const ::std::string& value);
+  #if LANG_CXX11
+  void set_pq_public_key(::std::string&& value);
+  #endif
+  void set_pq_public_key(const char* value);
+  void set_pq_public_key(const void* value, size_t size);
+  ::std::string* mutable_pq_public_key();
+  ::std::string* release_pq_public_key();
+  void set_allocated_pq_public_key(::std::string* pq_public_key);
+
   // optional .shardora.bls.protobuf.VerifyVecBrdReq g2_req = 4;
   bool has_g2_req() const;
   void clear_g2_req();
@@ -1014,12 +1029,15 @@ class JoinElectInfo : public ::google::protobuf::Message /* @@protoc_insertion_p
   void clear_has_stake_op();
   void set_has_stake_timestamp();
   void clear_has_stake_timestamp();
+  void set_has_pq_public_key();
+  void clear_has_pq_public_key();
 
   ::google::protobuf::internal::InternalMetadataWithArena _internal_metadata_;
   ::google::protobuf::internal::HasBits<1> _has_bits_;
   mutable ::google::protobuf::internal::CachedSize _cached_size_;
   ::google::protobuf::internal::ArenaStringPtr addr_;
   ::google::protobuf::internal::ArenaStringPtr public_key_;
+  ::google::protobuf::internal::ArenaStringPtr pq_public_key_;
   ::shardora::bls::protobuf::VerifyVecBrdReq* g2_req_;
   ::google::protobuf::uint32 shard_id_;
   ::google::protobuf::uint32 member_idx_;
@@ -3715,13 +3733,13 @@ inline void JoinElectBlsInfo::set_allocated_verified_g2(::shardora::bls::protobu
 
 // optional uint32 shard_id = 1;
 inline bool JoinElectInfo::has_shard_id() const {
-  return (_has_bits_[0] & 0x00000008u) != 0;
+  return (_has_bits_[0] & 0x00000010u) != 0;
 }
 inline void JoinElectInfo::set_has_shard_id() {
-  _has_bits_[0] |= 0x00000008u;
+  _has_bits_[0] |= 0x00000010u;
 }
 inline void JoinElectInfo::clear_has_shard_id() {
-  _has_bits_[0] &= ~0x00000008u;
+  _has_bits_[0] &= ~0x00000010u;
 }
 inline void JoinElectInfo::clear_shard_id() {
   shard_id_ = 0u;
@@ -3739,13 +3757,13 @@ inline void JoinElectInfo::set_shard_id(::google::protobuf::uint32 value) {
 
 // optional uint32 member_idx = 2;
 inline bool JoinElectInfo::has_member_idx() const {
-  return (_has_bits_[0] & 0x00000010u) != 0;
+  return (_has_bits_[0] & 0x00000020u) != 0;
 }
 inline void JoinElectInfo::set_has_member_idx() {
-  _has_bits_[0] |= 0x00000010u;
+  _has_bits_[0] |= 0x00000020u;
 }
 inline void JoinElectInfo::clear_has_member_idx() {
-  _has_bits_[0] &= ~0x00000010u;
+  _has_bits_[0] &= ~0x00000020u;
 }
 inline void JoinElectInfo::clear_member_idx() {
   member_idx_ = 0u;
@@ -3763,13 +3781,13 @@ inline void JoinElectInfo::set_member_idx(::google::protobuf::uint32 value) {
 
 // optional uint32 change_idx = 3;
 inline bool JoinElectInfo::has_change_idx() const {
-  return (_has_bits_[0] & 0x00000040u) != 0;
+  return (_has_bits_[0] & 0x00000080u) != 0;
 }
 inline void JoinElectInfo::set_has_change_idx() {
-  _has_bits_[0] |= 0x00000040u;
+  _has_bits_[0] |= 0x00000080u;
 }
 inline void JoinElectInfo::clear_has_change_idx() {
-  _has_bits_[0] &= ~0x00000040u;
+  _has_bits_[0] &= ~0x00000080u;
 }
 inline void JoinElectInfo::clear_change_idx() {
   change_idx_ = 0u;
@@ -3787,13 +3805,13 @@ inline void JoinElectInfo::set_change_idx(::google::protobuf::uint32 value) {
 
 // optional .shardora.bls.protobuf.VerifyVecBrdReq g2_req = 4;
 inline bool JoinElectInfo::has_g2_req() const {
-  return (_has_bits_[0] & 0x00000004u) != 0;
+  return (_has_bits_[0] & 0x00000008u) != 0;
 }
 inline void JoinElectInfo::set_has_g2_req() {
-  _has_bits_[0] |= 0x00000004u;
+  _has_bits_[0] |= 0x00000008u;
 }
 inline void JoinElectInfo::clear_has_g2_req() {
-  _has_bits_[0] &= ~0x00000004u;
+  _has_bits_[0] &= ~0x00000008u;
 }
 inline void JoinElectInfo::clear_g2_req() {
   if (g2_req_ != NULL) g2_req_->Clear();
@@ -3911,13 +3929,13 @@ inline void JoinElectInfo::set_allocated_addr(::std::string* addr) {
 
 // optional uint64 stoke = 6;
 inline bool JoinElectInfo::has_stoke() const {
-  return (_has_bits_[0] & 0x00000020u) != 0;
+  return (_has_bits_[0] & 0x00000040u) != 0;
 }
 inline void JoinElectInfo::set_has_stoke() {
-  _has_bits_[0] |= 0x00000020u;
+  _has_bits_[0] |= 0x00000040u;
 }
 inline void JoinElectInfo::clear_has_stoke() {
-  _has_bits_[0] &= ~0x00000020u;
+  _has_bits_[0] &= ~0x00000040u;
 }
 inline void JoinElectInfo::clear_stoke() {
   stoke_ = GOOGLE_ULONGLONG(0);
@@ -4001,13 +4019,13 @@ inline void JoinElectInfo::set_allocated_public_key(::std::string* public_key) {
 
 // optional uint64 stake_amount = 8;
 inline bool JoinElectInfo::has_stake_amount() const {
-  return (_has_bits_[0] & 0x00000100u) != 0;
+  return (_has_bits_[0] & 0x00000200u) != 0;
 }
 inline void JoinElectInfo::set_has_stake_amount() {
-  _has_bits_[0] |= 0x00000100u;
+  _has_bits_[0] |= 0x00000200u;
 }
 inline void JoinElectInfo::clear_has_stake_amount() {
-  _has_bits_[0] &= ~0x00000100u;
+  _has_bits_[0] &= ~0x00000200u;
 }
 inline void JoinElectInfo::clear_stake_amount() {
   stake_amount_ = GOOGLE_ULONGLONG(0);
@@ -4025,13 +4043,13 @@ inline void JoinElectInfo::set_stake_amount(::google::protobuf::uint64 value) {
 
 // optional uint64 stake_elect_height = 9;
 inline bool JoinElectInfo::has_stake_elect_height() const {
-  return (_has_bits_[0] & 0x00000200u) != 0;
+  return (_has_bits_[0] & 0x00000400u) != 0;
 }
 inline void JoinElectInfo::set_has_stake_elect_height() {
-  _has_bits_[0] |= 0x00000200u;
+  _has_bits_[0] |= 0x00000400u;
 }
 inline void JoinElectInfo::clear_has_stake_elect_height() {
-  _has_bits_[0] &= ~0x00000200u;
+  _has_bits_[0] &= ~0x00000400u;
 }
 inline void JoinElectInfo::clear_stake_elect_height() {
   stake_elect_height_ = GOOGLE_ULONGLONG(0);
@@ -4049,13 +4067,13 @@ inline void JoinElectInfo::set_stake_elect_height(::google::protobuf::uint64 val
 
 // optional uint64 total_staked = 10;
 inline bool JoinElectInfo::has_total_staked() const {
-  return (_has_bits_[0] & 0x00000400u) != 0;
+  return (_has_bits_[0] & 0x00000800u) != 0;
 }
 inline void JoinElectInfo::set_has_total_staked() {
-  _has_bits_[0] |= 0x00000400u;
+  _has_bits_[0] |= 0x00000800u;
 }
 inline void JoinElectInfo::clear_has_total_staked() {
-  _has_bits_[0] &= ~0x00000400u;
+  _has_bits_[0] &= ~0x00000800u;
 }
 inline void JoinElectInfo::clear_total_staked() {
   total_staked_ = GOOGLE_ULONGLONG(0);
@@ -4073,13 +4091,13 @@ inline void JoinElectInfo::set_total_staked(::google::protobuf::uint64 value) {
 
 // optional .shardora.bls.protobuf.StakeOperation stake_op = 11 [default = STAKE_OP_NONE];
 inline bool JoinElectInfo::has_stake_op() const {
-  return (_has_bits_[0] & 0x00000080u) != 0;
+  return (_has_bits_[0] & 0x00000100u) != 0;
 }
 inline void JoinElectInfo::set_has_stake_op() {
-  _has_bits_[0] |= 0x00000080u;
+  _has_bits_[0] |= 0x00000100u;
 }
 inline void JoinElectInfo::clear_has_stake_op() {
-  _has_bits_[0] &= ~0x00000080u;
+  _has_bits_[0] &= ~0x00000100u;
 }
 inline void JoinElectInfo::clear_stake_op() {
   stake_op_ = 0;
@@ -4098,13 +4116,13 @@ inline void JoinElectInfo::set_stake_op(::shardora::bls::protobuf::StakeOperatio
 
 // optional uint64 stake_timestamp = 12;
 inline bool JoinElectInfo::has_stake_timestamp() const {
-  return (_has_bits_[0] & 0x00000800u) != 0;
+  return (_has_bits_[0] & 0x00001000u) != 0;
 }
 inline void JoinElectInfo::set_has_stake_timestamp() {
-  _has_bits_[0] |= 0x00000800u;
+  _has_bits_[0] |= 0x00001000u;
 }
 inline void JoinElectInfo::clear_has_stake_timestamp() {
-  _has_bits_[0] &= ~0x00000800u;
+  _has_bits_[0] &= ~0x00001000u;
 }
 inline void JoinElectInfo::clear_stake_timestamp() {
   stake_timestamp_ = GOOGLE_ULONGLONG(0);
@@ -4118,6 +4136,72 @@ inline void JoinElectInfo::set_stake_timestamp(::google::protobuf::uint64 value)
   set_has_stake_timestamp();
   stake_timestamp_ = value;
   // @@protoc_insertion_point(field_set:shardora.bls.protobuf.JoinElectInfo.stake_timestamp)
+}
+
+// optional bytes pq_public_key = 13;
+inline bool JoinElectInfo::has_pq_public_key() const {
+  return (_has_bits_[0] & 0x00000004u) != 0;
+}
+inline void JoinElectInfo::set_has_pq_public_key() {
+  _has_bits_[0] |= 0x00000004u;
+}
+inline void JoinElectInfo::clear_has_pq_public_key() {
+  _has_bits_[0] &= ~0x00000004u;
+}
+inline void JoinElectInfo::clear_pq_public_key() {
+  pq_public_key_.ClearToEmptyNoArena(&::google::protobuf::internal::GetEmptyStringAlreadyInited());
+  clear_has_pq_public_key();
+}
+inline const ::std::string& JoinElectInfo::pq_public_key() const {
+  // @@protoc_insertion_point(field_get:shardora.bls.protobuf.JoinElectInfo.pq_public_key)
+  return pq_public_key_.GetNoArena();
+}
+inline void JoinElectInfo::set_pq_public_key(const ::std::string& value) {
+  set_has_pq_public_key();
+  pq_public_key_.SetNoArena(&::google::protobuf::internal::GetEmptyStringAlreadyInited(), value);
+  // @@protoc_insertion_point(field_set:shardora.bls.protobuf.JoinElectInfo.pq_public_key)
+}
+#if LANG_CXX11
+inline void JoinElectInfo::set_pq_public_key(::std::string&& value) {
+  set_has_pq_public_key();
+  pq_public_key_.SetNoArena(
+    &::google::protobuf::internal::GetEmptyStringAlreadyInited(), ::std::move(value));
+  // @@protoc_insertion_point(field_set_rvalue:shardora.bls.protobuf.JoinElectInfo.pq_public_key)
+}
+#endif
+inline void JoinElectInfo::set_pq_public_key(const char* value) {
+  GOOGLE_DCHECK(value != NULL);
+  set_has_pq_public_key();
+  pq_public_key_.SetNoArena(&::google::protobuf::internal::GetEmptyStringAlreadyInited(), ::std::string(value));
+  // @@protoc_insertion_point(field_set_char:shardora.bls.protobuf.JoinElectInfo.pq_public_key)
+}
+inline void JoinElectInfo::set_pq_public_key(const void* value, size_t size) {
+  set_has_pq_public_key();
+  pq_public_key_.SetNoArena(&::google::protobuf::internal::GetEmptyStringAlreadyInited(),
+      ::std::string(reinterpret_cast<const char*>(value), size));
+  // @@protoc_insertion_point(field_set_pointer:shardora.bls.protobuf.JoinElectInfo.pq_public_key)
+}
+inline ::std::string* JoinElectInfo::mutable_pq_public_key() {
+  set_has_pq_public_key();
+  // @@protoc_insertion_point(field_mutable:shardora.bls.protobuf.JoinElectInfo.pq_public_key)
+  return pq_public_key_.MutableNoArena(&::google::protobuf::internal::GetEmptyStringAlreadyInited());
+}
+inline ::std::string* JoinElectInfo::release_pq_public_key() {
+  // @@protoc_insertion_point(field_release:shardora.bls.protobuf.JoinElectInfo.pq_public_key)
+  if (!has_pq_public_key()) {
+    return NULL;
+  }
+  clear_has_pq_public_key();
+  return pq_public_key_.ReleaseNonDefaultNoArena(&::google::protobuf::internal::GetEmptyStringAlreadyInited());
+}
+inline void JoinElectInfo::set_allocated_pq_public_key(::std::string* pq_public_key) {
+  if (pq_public_key != NULL) {
+    set_has_pq_public_key();
+  } else {
+    clear_has_pq_public_key();
+  }
+  pq_public_key_.SetAllocatedNoArena(&::google::protobuf::internal::GetEmptyStringAlreadyInited(), pq_public_key);
+  // @@protoc_insertion_point(field_set_allocated:shardora.bls.protobuf.JoinElectInfo.pq_public_key)
 }
 
 // -------------------------------------------------------------------

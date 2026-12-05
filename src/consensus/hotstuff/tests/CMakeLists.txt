@@ -15,6 +15,7 @@ target_link_libraries(
     hotstuff_test
     PRIVATE
     consensus
+    pq
     block
     elect
     timeblock

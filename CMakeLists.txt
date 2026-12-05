@@ -318,6 +318,7 @@ set(LINK_ARGS
     timeblock
     pools
     bls
+    pq
     network
     broadcast
     dht
@@ -393,6 +394,7 @@ add_subdirectory(${SRC_DIR}/security security)
 add_subdirectory(${SRC_DIR}/protos protos)
 add_subdirectory(${SRC_DIR}/tnet tnet)
 add_subdirectory(${SRC_DIR}/bls bls)
+add_subdirectory(${SRC_DIR}/pq pq)
 add_subdirectory(${SRC_DIR}/db db)
 add_subdirectory(${SRC_DIR}/pools pools)
 add_subdirectory(${SRC_DIR}/shardoravm shardoravm)

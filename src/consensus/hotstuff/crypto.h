@@ -1,5 +1,7 @@
 #pragma once
 
+#include <atomic>
+#include <memory>
 #include <unordered_map>
 #include <unordered_set>
 
@@ -14,6 +16,8 @@
 #include <consensus/hotstuff/elect_info.h>
 #include <transport/transport_utils.h>
 #include <tools/utils.h>
+#include <pq/pq_crypto.h>
+#include <pq/pq_switch.h>
 
 namespace shardora {
 
@@ -116,7 +120,40 @@ public:
         const HashStr& msg_hash,
         const libff::alt_bn128_G1& reconstructed_sign);
 
+    // ---- post-quantum path (only reachable when pq::PqSwitch::UseForElectHeight is true) ----
+    // The PqCrypto object is shared by all pools of a node: it owns the slot table and the local key.
+    void SetPqCrypto(const std::shared_ptr<pq::PqCrypto>& pq_crypto) {
+        std::atomic_store(&pq_crypto_, pq_crypto);
+    }
+
+    inline std::shared_ptr<pq::PqCrypto> pq_crypto() const {
+        return std::atomic_load(&pq_crypto_);
+    }
+
+    // True when this elect height must be handled by the post-quantum path.
+    inline bool UsePq(uint64_t elect_height) const {
+        return pq::PqSwitch::Instance()->UseForElectHeight(elect_height) && pq_crypto() != nullptr;
+    }
+
+    // Signs the QC hash with the local post-quantum key.
+    Status PqPartialSign(const HashStr& msg_hash, std::string* pq_sig);
+
+    // Leader: add one verified vote. Returns kBlsVerifyWaiting until a quorum exists, then
+    // kSuccess and fills the QC's pq fields (pq_suite/pq_signers/pq_proof/pq_slot_epoch and the
+    // sign_x placeholder).
+    Status PqAddVoteAndAggregate(
+        uint64_t elect_height,
+        View view,
+        const HashStr& msg_hash,
+        uint32_t member_idx,
+        const std::string& pq_sig,
+        QC* qc);
+
+    Status PqVerifyQC(const QC& qc);
+
 private:
+    std::shared_ptr<pq::PqCrypto> pq_crypto_;
+
     
     void GetG1Hash(const HashStr& msg_hash, libff::alt_bn128_G1* g1_hash) {
         bls_mgr_->GetLibffHash(msg_hash, g1_hash);

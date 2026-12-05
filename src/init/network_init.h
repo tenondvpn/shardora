@@ -29,6 +29,8 @@
 #include "vss/vss_manager.h"
 #include <libff/algebra/curves/alt_bn128/alt_bn128_init.hpp>
 #include <protos/prefix_db.h>
+#include <pq/pq_manager.h>
+#include <pq/falcon_pack_backend.h>
 
 namespace shardora {
 
@@ -72,6 +74,9 @@ private:
     void HandleTimeBlock(
         const std::shared_ptr<view_block::protobuf::ViewBlockItem>& block,
         const block::protobuf::BlockTx& tx);
+    void InitPostQuantum();
+    void PqOnElection(uint32_t sharding_id, uint64_t elect_height,
+        const common::MembersPtr& members);
     void HandleElectionBlock(
         const std::shared_ptr<view_block::protobuf::ViewBlockItem>& block,
         const block::protobuf::BlockTx& tx);
@@ -111,6 +116,8 @@ private:
     std::shared_ptr<block::BlockManager> block_mgr_ = nullptr;
     std::shared_ptr<db::Db> db_ = nullptr;
     std::shared_ptr<consensus::HotstuffManager> hotstuff_mgr_ = nullptr;
+    std::shared_ptr<pq::PqManager> pq_mgr_ = nullptr;
+    uint32_t pq_rotate_permille_ = 100;
     std::shared_ptr<timeblock::TimeBlockManager> tm_block_mgr_ = nullptr;
     std::shared_ptr<sync::KeyValueSync> kv_sync_ = nullptr;
     std::shared_ptr<vss::VssManager> vss_mgr_ = nullptr;

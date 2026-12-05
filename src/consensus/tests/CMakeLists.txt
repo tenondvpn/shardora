@@ -19,6 +19,7 @@ target_link_libraries(
     consensus_test
     PRIVATE
     consensus
+    pq
     block
     elect
     timeblock

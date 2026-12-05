@@ -289,6 +289,7 @@ int NetworkInit::Init(int argc, char** argv) {
     }
 
     SHARDORA_WARN("init hotstuff_mgr_ success.");
+    InitPostQuantum();
     kv_sync_->Init(
         block_mgr_,
         hotstuff_mgr_,
@@ -1583,6 +1584,75 @@ bool NetworkInit::DbNewBlockCallback(
     return true;
 }
 
+// Post-quantum QC support. Everything here is a no-op unless the node is configured with
+//   [shardora] pq_enable = true
+//   [shardora] pq_activation_elect_height = <elect height from which PQ QCs are used>
+//   [shardora] pq_rotate_permille = 100      (100 = replace 10% of the positions per epoch)
+// With pq_enable absent or false the BLS path is the only one that runs.
+void NetworkInit::InitPostQuantum() {
+    bool enable = false;
+    uint64_t activation = 0;
+    uint32_t rotate_permille = 100;
+    conf_.Get("shardora", "pq_enable", enable);
+    conf_.Get("shardora", "pq_activation_elect_height", activation);
+    conf_.Get("shardora", "pq_rotate_permille", rotate_permille);
+    pq_rotate_permille_ = rotate_permille;
+    if (!enable) {
+        return;
+    }
+
+    auto backend = pq::FalconPackBackend::Create();
+    if (backend == nullptr) {
+        INIT_ERROR("pq_enable is set but this binary has no Falcon backend (build with "
+            "-DSHARDORA_PQ_FALCON_DIR); post-quantum QCs stay disabled");
+        return;
+    }
+
+    auto pq_crypto = std::make_shared<pq::PqCrypto>(backend);
+    pq_mgr_ = std::make_shared<pq::PqManager>(
+        backend, pq_crypto, prefix_db_, security_, common::GlobalInfo::Instance()->network_id());
+    pq_mgr_->Load();
+    hotstuff_mgr_->SetPqCrypto(pq_crypto);
+    pq::PqSwitch::Instance()->Configure(true, activation);
+    SHARDORA_WARN("post-quantum QC enabled, activation elect height: %lu, rotate permille: %u",
+        activation, rotate_permille);
+}
+
+// Drives the post-quantum slot table from an election block. Only called when the switch is on.
+// Positions follow the member order of the election; the PQ key of each member is the one it
+// announced in its join-elect transaction (JoinElectInfo.pq_public_key), read from the stored
+// join info that every node holds for every member.
+void NetworkInit::PqOnElection(
+        uint32_t sharding_id,
+        uint64_t elect_height,
+        const common::MembersPtr& members) {
+    if (pq_mgr_ == nullptr || members == nullptr ||
+            !pq::PqSwitch::Instance()->UseForElectHeight(elect_height) ||
+            sharding_id != common::GlobalInfo::Instance()->network_id()) {
+        return;
+    }
+
+    std::vector<std::string> member_ids;
+    std::vector<std::pair<std::string, pq::Bytes>> keys;
+    for (const auto& m : *members) {
+        member_ids.push_back(m->id);
+        bls::protobuf::JoinElectInfo join_info;
+        if (prefix_db_->GetNodeVerificationVector(m->id, &join_info) && join_info.has_pq_public_key()) {
+            keys.emplace_back(m->id, join_info.pq_public_key());
+        }
+    }
+
+    // The seed must be identical on every node: the time block's vss random.
+    const std::string seed = std::to_string(vss_mgr_->EpochRandom());
+    if (pq_mgr_->OnElection(elect_height, member_ids, keys, seed, pq_rotate_permille_)) {
+        SHARDORA_WARN("pq slot table updated, elect height: %lu, members: %u, keys announced: %u",
+            elect_height, (uint32_t)member_ids.size(), (uint32_t)keys.size());
+    } else {
+        SHARDORA_DEBUG("pq slot table unchanged at elect height: %lu, members: %u, keys announced: %u",
+            elect_height, (uint32_t)member_ids.size(), (uint32_t)keys.size());
+    }
+}
+
 void NetworkInit::HandleTimeBlock(
         const std::shared_ptr<view_block::protobuf::ViewBlockItem>& view_block,
         const block::protobuf::BlockTx& tx) {
@@ -1665,6 +1735,7 @@ void NetworkInit::HandleElectionBlock(
         members,
         elect_block);
     hotstuff_mgr_->OnNewElectBlock(sharding_id, elect_height, members, common_pk, sec_key);
+    PqOnElection(sharding_id, elect_height, members);
     bls_mgr_->OnNewElectBlock(
         sharding_id, 
         block->height(), 
@@ -1866,6 +1937,17 @@ void NetworkInit::SendJoinElectTransaction() {
 #endif
         SHARDORA_DEBUG("First time sending join_elect or no valid g2_req in consensus block, "
             "including g2_req in transaction. verify_vec_size: %d", req->verify_vec_size());
+    }
+
+    // Post-quantum mode: announce this node's slot verification key together with the join.
+    if (pq_mgr_ != nullptr && pq::PqSwitch::Instance()->enabled()) {
+        pq::Bytes pq_pk;
+        if (!pq_mgr_->EnsureLocalKey(0, &pq_pk) || pq_pk.empty()) {
+            SHARDORA_ERROR("pq enabled but no local pq key could be created, join elect not sent");
+            return;
+        }
+
+        join_info.set_pq_public_key(pq_pk);
     }
 
     new_tx->set_value(SerializeDeterministic(join_info));
