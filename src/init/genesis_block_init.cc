@@ -20,6 +20,9 @@
 #include "block/account_manager.h"
 #include "block/block_manager.h"
 #include "bls/bls_sign.h"
+#include "pq/mldsa_backend.h"
+#include "pq/pq_crypto.h"
+#include "security/oqs/oqs.h"
 #include "consensus/consensus_utils.h"
 #include "consensus/hotstuff/hotstuff_manager.h"
 #include "consensus/zbft/zbft_utils.h"
@@ -81,9 +84,6 @@ int GenesisBlockInit::CreateGenesisBlocks(
             prikeys.push_back(root_genesis_nodes[i]->prikey);
         }
 
-#ifndef DISABLE_GENESIS_BLS_VERIFY
-        ComputeG2sForNodes(prikeys);
-#endif
         // SaveGenisisPoolHeights(network::kRootCongressNetworkId);
     } else {
         std::vector<std::string> prikeys;
@@ -101,9 +101,6 @@ int GenesisBlockInit::CreateGenesisBlocks(
             prikeys.push_back(cons_genesis_nodes[i]->prikey);
         }
 
-#ifndef DISABLE_GENESIS_BLS_VERIFY            
-        ComputeG2sForNodes(prikeys);
-#endif
             // SaveGenisisPoolHeights(shard_node_net_id);
     }
 
@@ -409,208 +406,25 @@ bool GenesisBlockInit::CreateNodePrivateInfo(
         uint32_t sharding_id,
         uint64_t elect_height,
         const std::vector<GenisisNodeInfoPtr>& genesis_nodes) {
-    static const uint32_t n = common::GlobalInfo::Instance()->each_shard_max_members();
-    static const uint32_t t = common::GetSignerCount(n);
-    libBLS::Dkg dkg_instance = libBLS::Dkg(t, n);
-    uint32_t valid_n = genesis_nodes.size();
-    uint32_t valid_t = common::GetSignerCount(valid_n);
-    std::vector<std::vector<libff::alt_bn128_Fr>> secret_key_contribution(valid_n);
-    auto callback = [&](uint32_t idx) -> void {
-        std::string file = std::string("./") + common::Encode::HexEncode(genesis_nodes[idx]->id);
-        bool file_valid = true;
-        bls::protobuf::LocalPolynomial local_poly;
-        FILE* fd = fopen(file.c_str(), "r");
-        if (fd != nullptr) {
-            fseek(fd, 0, SEEK_END);
-            long file_size = ftell(fd);
-            fseek(fd, 0, SEEK_SET);
-            
-            char* data = new char[file_size+1];
-            if (fgets(data, file_size+1, fd) == nullptr) {
-                SHARDORA_FATAL("load bls init info failed: %s", file.c_str());
-                return;
-            }
-
-            fclose(fd);
-            std::string tmp_data(data, strlen(data) - 1);
-            std::string val = common::Encode::HexDecode(tmp_data);
-            if (!local_poly.ParseFromString(val)) {
-                SHARDORA_FATAL("load bls init info failed!");
-                return;
-            }
-        }
-
-        if (local_poly.polynomial_size() <= 0) {
-            // just private key
-            genesis_nodes[idx]->polynomial = dkg_instance.GeneratePolynomial();
-            for (uint32_t j = 0; j < genesis_nodes[idx]->polynomial.size(); ++j) {
-                local_poly.add_polynomial(common::Encode::HexDecode(
-                    libBLS::ThresholdUtils::fieldElementToString(genesis_nodes[idx]->polynomial[j])));
-            }
-
-            FILE* fd = fopen(file.c_str(), "w");
-            std::string val = common::Encode::HexEncode(local_poly.SerializeAsString()) + "\n";
-            fputs(val.c_str(), fd);
-            fclose(fd);
-        } else {
-            for (int32_t poly_idx = 0; poly_idx < local_poly.polynomial_size(); ++poly_idx) {
-                genesis_nodes[idx]->polynomial.push_back(
-                    libff::alt_bn128_Fr(common::Encode::HexEncode(local_poly.polynomial(poly_idx)).c_str()));
-            }
-        }
-
-        genesis_nodes[idx]->verification = dkg_instance.VerificationVector(genesis_nodes[idx]->polynomial);
-        secret_key_contribution[idx] = dkg_instance.SecretKeyContribution(
-            genesis_nodes[idx]->polynomial, valid_n, valid_t);
-        bls::protobuf::JoinElectInfo& join_info = genesis_nodes[idx]->g2_val;
-        join_info.set_member_idx(idx);
-        join_info.set_shard_id(sharding_id);
-        join_info.set_addr(genesis_nodes[idx]->id);
-        auto* req = join_info.mutable_g2_req();
-        auto g2_vec = dkg_instance.VerificationVector(genesis_nodes[idx]->polynomial);
-        for (uint32_t i = 0; i < t; ++i) {
-            bls::protobuf::VerifyVecItem& verify_item = *req->add_verify_vec();
-            verify_item.set_x_c0(common::Encode::HexDecode(
-                libBLS::ThresholdUtils::fieldElementToString(g2_vec[i].X.c0)));
-            verify_item.set_x_c1(common::Encode::HexDecode(
-                libBLS::ThresholdUtils::fieldElementToString(g2_vec[i].X.c1)));
-            verify_item.set_y_c0(common::Encode::HexDecode(
-                libBLS::ThresholdUtils::fieldElementToString(g2_vec[i].Y.c0)));
-            verify_item.set_y_c1(common::Encode::HexDecode(
-                libBLS::ThresholdUtils::fieldElementToString(g2_vec[i].Y.c1)));
-            verify_item.set_z_c0(common::Encode::HexDecode(
-                libBLS::ThresholdUtils::fieldElementToString(g2_vec[i].Z.c0)));
-            verify_item.set_z_c1(common::Encode::HexDecode(
-                libBLS::ThresholdUtils::fieldElementToString(g2_vec[i].Z.c1)));
-        }
-
-        auto private_key = genesis_nodes[idx]->prikey;
-        if (private_key.empty()) {
-            SHARDORA_ERROR("Genesis node %d private key is empty!", idx);
-            //assert(false);
-            return;
-        }
-
-        // 2. Initialize Ecdsa object
-        auto secptr = std::make_shared<security::Ecdsa>();
-        if (secptr->SetPrivateKey(private_key) != security::kSecuritySuccess) {
-            SHARDORA_ERROR("Failed to set private key for node %d", idx);
-            //assert(false);
-            return;
-        }
-
-        // 3. Pre-fetch Checksum address to ensure consistency
-        // Tip: If you used to_checksum_address in Python, the C++ side should also maintain format alignment
-        std::string node_addr = secptr->GetAddress(); 
-
-        // 4. Safely convert pointer
-        auto security_ptr = std::dynamic_pointer_cast<security::Security>(secptr);
-        if (!security_ptr) {
-            SHARDORA_ERROR("Dynamic pointer cast to security::Security failed!"); // Dynamic pointer cast to security::Security failed!
-            //assert(false);
-            return;
-        }
-
-        prefix_db_->SaveLocalPolynomial(security_ptr, node_addr, local_poly);
-        prefix_db_->AddBlsVerifyG2(node_addr, *req);
-    };
-
-    std::vector<std::thread> thread_vec;
-    unsigned int thread_num = std::thread::hardware_concurrency(); 
+    // PQC only: no DKG. A genesis node is identified by its ML-DSA-44 account key
+    // (prikey = secret key || public key); its position key in the slot table is that same key.
     for (uint32_t idx = 0; idx < genesis_nodes.size(); ++idx) {
-        thread_vec.emplace_back(callback, idx);
-        if (thread_vec.size() >= thread_num || idx == genesis_nodes.size() - 1) {
-            for (uint32_t i = 0; i < thread_vec.size(); ++i) {
-                thread_vec[i].join();
-            }
-
-            thread_vec.clear();
-        }
-        // callback(idx);
-    }
-
-    for (size_t i = 0; i < genesis_nodes.size(); ++i) {
-        for (size_t j = i; j < genesis_nodes.size(); ++j) {
-            std::swap(secret_key_contribution[j][i], secret_key_contribution[i][j]);
-        }
-    }
-
-    db::DbWriteBatch db_batch;
-    for (size_t i = 0; i < genesis_nodes.size(); ++i) {
-        for (size_t j = 0; j < genesis_nodes.size(); ++j) {
-            auto val = libBLS::ThresholdUtils::fieldElementToString(
-                secret_key_contribution[i][j]);
-            prefix_db_->SaveSwapKey(sharding_id, i, genesis_nodes[j]->id, j, val, db_batch);
-        }
-    }
-
-    auto st = db_->Put(db_batch);
-    //assert(st.ok());
-    libBLS::Dkg tmpdkg(valid_t, valid_n);
-    auto common_public_key = libff::alt_bn128_G2::zero();
-    bls::protobuf::LocalBlsItem tmp_local_bls_item;
-    for (uint32_t idx = 0; idx < genesis_nodes.size(); ++idx) {
-        auto pk_item = tmp_local_bls_item.add_common_pubkey();
-        pk_item->set_x_c0(libBLS::ThresholdUtils::fieldElementToString(
-            genesis_nodes[idx]->verification[0].X.c0));
-        pk_item->set_x_c1(libBLS::ThresholdUtils::fieldElementToString(
-            genesis_nodes[idx]->verification[0].X.c1));
-        pk_item->set_y_c0(libBLS::ThresholdUtils::fieldElementToString(
-            genesis_nodes[idx]->verification[0].Y.c0));
-        pk_item->set_y_c1(libBLS::ThresholdUtils::fieldElementToString(
-            genesis_nodes[idx]->verification[0].Y.c1));
-    }
-    for (uint32_t idx = 0; idx < genesis_nodes.size(); ++idx) {
-        bls::protobuf::LocalBlsItem local_bls_item = tmp_local_bls_item;
-        std::vector<libff::alt_bn128_Fr> tmp_secret_key_contribution;
-        for (uint32_t i = 0; i < genesis_nodes.size(); ++i) {
-            tmp_secret_key_contribution.push_back(secret_key_contribution[idx][i]);
-            std::string tmp_sec_key = libBLS::ThresholdUtils::fieldElementToString(
-                secret_key_contribution[idx][i]);
-            local_bls_item.add_local_secrity_keys(tmp_sec_key);
-        }
-
-        genesis_nodes[idx]->bls_prikey = tmpdkg.SecretKeyShareCreate(tmp_secret_key_contribution);
-        genesis_nodes[idx]->bls_pubkey = tmpdkg.GetPublicKeyFromSecretKey(genesis_nodes[idx]->bls_prikey);
-        common_public_key = common_public_key + genesis_nodes[idx]->verification[0];
-        local_bls_item.set_local_private_key(libBLS::ThresholdUtils::fieldElementToString(genesis_nodes[idx]->bls_prikey));
-        std::string enc_data;
-        security::Ecdsa ecdsa;
-        auto local_bls_str = local_bls_item.SerializeAsString();
-        security::RawPrivateKey raw_prikey= std::make_pair(
-            genesis_nodes[idx]->prikey.c_str(), 
-            genesis_nodes[idx]->prikey.size());
-        if (ecdsa.Encrypt(
-                local_bls_str,
-                raw_prikey,
-                &enc_data) != security::kSecuritySuccess) {
-            SHARDORA_FATAL("encrypt data failed!");
+        auto& node = genesis_nodes[idx];
+        security::Oqs oqs;
+        if (node->prikey.empty() || oqs.SetPrivateKey(node->prikey) != security::kSecuritySuccess) {
+            SHARDORA_ERROR("genesis node %u has no valid ml-dsa key", idx);
             return false;
         }
 
-        char all_data[4 + enc_data.size()];
-        uint32_t* int_all_data = (uint32_t*)all_data;
-        int_all_data[0] = local_bls_str.size();
-        memcpy(all_data + 4, enc_data.c_str(), enc_data.size());
-        prefix_db_->SaveBlsPrikey(
-            elect_height,
-            sharding_id,
-            genesis_nodes[idx]->id,
-            std::string(all_data, sizeof(all_data)));
-        SHARDORA_DEBUG("save bls success: %lu, %u, %s, index: %d, prikey: %s, local bls item: %s, src: %s, enc: %s",
-            elect_height,
-            sharding_id,
-            common::Encode::HexEncode(genesis_nodes[idx]->id).c_str(),
-            idx, 
-            common::Encode::HexEncode(genesis_nodes[idx]->prikey).c_str(),
-            ProtobufToJson(local_bls_item).c_str(),
-            common::Encode::HexEncode(local_bls_str).c_str(),
-            common::Encode::HexEncode(enc_data).c_str());
+        node->pubkey = oqs.GetPublicKey();
+        node->id = oqs.GetAddress();
+        bls::protobuf::JoinElectInfo& join_info = node->g2_val;
+        join_info.set_member_idx(idx);
+        join_info.set_shard_id(sharding_id);
+        join_info.set_addr(node->id);
+        join_info.set_public_key(node->pubkey);
     }
 
-    common_pk_[sharding_id] = common_public_key;
-    SHARDORA_DEBUG("success create common pk: %u, %s",
-        sharding_id, libBLS::ThresholdUtils::fieldElementToString(common_public_key.X.c0).c_str());
     return true;
 }
 
@@ -701,45 +515,11 @@ int GenesisBlockInit::CreateElectBlock(
     ec_block.set_elect_height(tenon_block->height());
     if (prev_height != common::kInvalidUint64) {
         auto prev_members = ec_block.mutable_prev_members();
-        for (uint32_t i = 0; i < genesis_nodes.size(); ++i) {
-            auto mem_pk = prev_members->add_bls_pubkey();
-            auto tmp_pk = std::make_shared<BLSPublicKey>(genesis_nodes[i]->bls_pubkey);
-            auto pkeys_str = tmp_pk->toString();
-            mem_pk->set_x_c0(pkeys_str->at(0));
-            mem_pk->set_x_c1(pkeys_str->at(1));
-            mem_pk->set_y_c0(pkeys_str->at(2));
-            mem_pk->set_y_c1(pkeys_str->at(3));
-            mem_pk->set_pool_idx_mod_num(i < expect_leader_count ? i : -1);
-        }
-
-        auto common_pk_ptr = std::make_shared<BLSPublicKey>(common_pk_[shard_netid]);
-        auto common_pk_strs = common_pk_ptr->toString();
-        auto common_pk = prev_members->mutable_common_pubkey();
-        common_pk->set_x_c0(common_pk_strs->at(0));
-        common_pk->set_x_c1(common_pk_strs->at(1));
-        common_pk->set_y_c0(common_pk_strs->at(2));
-        common_pk->set_y_c1(common_pk_strs->at(3));
         prev_members->set_prev_elect_height(prev_height);
         // db::DbWriteBatch db_batch;
         // prefix_db_->SaveElectHeightCommonPk(shard_netid, prev_height, *prev_members, db_batch);
         // auto st = db_->Put(db_batch);
         // //assert(st.ok());
-        SHARDORA_WARN("genesis elect shard: %u, prev_height: %lu, "
-            "init bls common public key: %s, %s, %s, %s", 
-            shard_netid, prev_height, 
-            common_pk_strs->at(0).c_str(), 
-            common_pk_strs->at(1).c_str(), 
-            common_pk_strs->at(2).c_str(), 
-            common_pk_strs->at(3).c_str());
-        nlohmann::json item;
-        item["n"] = genesis_nodes.size();
-        item["shard_id"] = shard_netid;
-        item["prev_height"] = prev_height;
-        item["x_c0"] = common_pk_strs->at(0);
-        item["x_c1"] = common_pk_strs->at(1);
-        item["y_c0"] = common_pk_strs->at(2);
-        item["y_c1"] = common_pk_strs->at(3);
-        bls_pk_json_.push_back(item);
         SetPrevElectInfo(ec_block, *tenon_block);
     }
 
@@ -795,17 +575,12 @@ int GenesisBlockInit::CreateAllQc(
     commit_qc->set_elect_height(1);
     auto view_block_hash = hotstuff::GetBlockHash(*view_block_ptr);
     commit_qc->set_view_block_hash(view_block_hash);
-    std::shared_ptr<libff::alt_bn128_G1> agg_sign;
-    BlsAggSignViewBlock(genesis_nodes, *commit_qc, agg_sign);
-    if (!agg_sign) {
-        //assert(false);
+    if (!PqAggSignViewBlock(genesis_nodes, commit_qc)) {
         return kInitError;
     }
 
-    commit_qc->set_sign_x(libBLS::ThresholdUtils::fieldElementToString(agg_sign->X));
-    commit_qc->set_sign_y(libBLS::ThresholdUtils::fieldElementToString(agg_sign->Y));
     SHARDORA_DEBUG("success create qc: %u_%u_%lu, agg sign x: %s",
-        network_id, pool_index, view_block_ptr->qc().view(), commit_qc->sign_x().c_str());
+        network_id, pool_index, view_block_ptr->qc().view(), common::Encode::HexEncode(commit_qc->sign_x()).c_str());
     //assert(!view_block_ptr->qc().sign_x().empty());
     return kInitSuccess;
 }
@@ -1277,135 +1052,48 @@ void TestAggSign() {
         std::endl;
 }
 
-bool GenesisBlockInit::TestBlsAggSignViewBlock(
+bool GenesisBlockInit::PqAggSignViewBlock(
         const std::vector<GenisisNodeInfoPtr>& genesis_nodes,
-        const view_block::protobuf::QcItem& commit_qc,
-        std::shared_ptr<libff::alt_bn128_G1>& agg_sign) {
-    std::vector<libff::alt_bn128_G1> all_signs;
-    uint32_t n = genesis_nodes.size();
-    uint32_t t = common::GetSignerCount(n);
-    std::cout << "threash sign n: " << n << std::endl;
-    std::vector<size_t> idx_vec;
-    auto qc_hash = hotstuff::GetQCMsgHash(commit_qc);
-    auto g1_hash = libBLS::Bls::Hashing(qc_hash);
-    std::mutex mutex;
-    auto sign_task = [&](uint32_t i) {
-        libff::alt_bn128_G1 sign;
-        bls::BlsSign::Sign(
-            t,
-            n,
-            genesis_nodes[i]->bls_prikey,
-            g1_hash,
-            &sign);
-
-        SHARDORA_DEBUG("use network %u, index: %d, prikey: %s",
-            commit_qc.network_id(), i, 
-            libBLS::ThresholdUtils::fieldElementToString(genesis_nodes[i]->bls_prikey).c_str());
-        std::lock_guard<std::mutex> lock(mutex);
-        all_signs.push_back(sign);
-        idx_vec.push_back(i + 1);
-        SHARDORA_DEBUG("push back i: %d, n: %d, t: %d", i, n, t);
-    };
-
-    uint32_t all_each_sign_tm_ms = 0;
-    uint32_t all_agg_sign_tm_ms = 0;
-    uint32_t all_agg_verify_tm_ms = 0;
-    for (uint32_t i = 0; i < 10; ++i) {
-        auto t1 = common::TimeUtils::TimestampMs();
-        for (uint32_t i = 0; i < t; ++i) {
-            sign_task(i);
-        }
-
-        auto t2 = common::TimeUtils::TimestampMs();
-        all_each_sign_tm_ms += (t2 - t1);
-        libBLS::Bls bls_instance = libBLS::Bls(t, n);
-        std::vector<libff::alt_bn128_Fr> lagrange_coeffs(t);
-        libBLS::ThresholdUtils::LagrangeCoeffs(idx_vec, t, lagrange_coeffs);
-        agg_sign = std::make_shared<libff::alt_bn128_G1>(
-            bls_instance.SignatureRecover(
-                all_signs,
-                lagrange_coeffs));
-        auto t3 = common::TimeUtils::TimestampMs();
-        all_agg_sign_tm_ms += (t3 - t2);
-        libBLS::Bls::Verification(g1_hash, *agg_sign, common_pk_[commit_qc.network_id()]);
-        auto t4 = common::TimeUtils::TimestampMs();
-        all_agg_verify_tm_ms += (t4 - t3);
-    }
-
-    std::cout << "threash agg sign averge each 1024: " << (all_each_sign_tm_ms / 10) <<
-        " average agg sign: " << (all_agg_sign_tm_ms / 10) <<
-        " average verify: " << (all_agg_verify_tm_ms / 10) <<
-        std::endl;
-    return true;
-}
-
-bool GenesisBlockInit::BlsAggSignViewBlock(
-        const std::vector<GenisisNodeInfoPtr>& genesis_nodes,
-        const view_block::protobuf::QcItem& commit_qc,
-        std::shared_ptr<libff::alt_bn128_G1>& agg_sign) try {
-    std::vector<libff::alt_bn128_G1> all_signs;
-    uint32_t n = genesis_nodes.size();
-    uint32_t t = common::GetSignerCount(n);
-    std::vector<size_t> idx_vec;
-    auto qc_hash = hotstuff::GetQCMsgHash(commit_qc);
-    auto g1_hash = libBLS::Bls::Hashing(qc_hash);
-    std::mutex mutex;
-    auto sign_task = [&](uint32_t i) {
-        libff::alt_bn128_G1 sign;
-        bls::BlsSign::Sign(
-            t,
-            n,
-            genesis_nodes[i]->bls_prikey,
-            g1_hash,
-            &sign);
-
-        SHARDORA_DEBUG("use network %u, index: %d, prikey: %s",
-            commit_qc.network_id(), i, 
-            libBLS::ThresholdUtils::fieldElementToString(genesis_nodes[i]->bls_prikey).c_str());
-        std::lock_guard<std::mutex> lock(mutex);
-        all_signs.push_back(sign);
-        idx_vec.push_back(i + 1);
-        SHARDORA_DEBUG("push back i: %d, n: %d, t: %d", i, n, t);
-    };
-
-    std::vector<std::thread> threads;
-    unsigned int thread_num = std::thread::hardware_concurrency(); 
-    for (uint32_t i = 0; i < t; ++i) {
-        threads.emplace_back(sign_task, i);
-        if (threads.size() >= thread_num || i == t - 1) {
-            for (uint32_t i = 0; i < threads.size(); ++i) {
-                threads[i].join();
-            }
-
-            threads.clear();
-        }        
-    }
-
-    libBLS::Bls bls_instance = libBLS::Bls(t, n);
-    std::vector<libff::alt_bn128_Fr> lagrange_coeffs(t);
-    libBLS::ThresholdUtils::LagrangeCoeffs(idx_vec, t, lagrange_coeffs);
-    agg_sign = std::make_shared<libff::alt_bn128_G1>(
-        bls_instance.SignatureRecover(
-            all_signs,
-            lagrange_coeffs));
-#ifndef MOCK_SIGN
-    if (!libBLS::Bls::Verification(g1_hash, *agg_sign, common_pk_[commit_qc.network_id()])) {
-        SHARDORA_FATAL("agg sign failed shard: %u, hash: %s, pk: %s",
-            commit_qc.network_id(), common::Encode::HexEncode(qc_hash).c_str(),
-            libBLS::ThresholdUtils::fieldElementToString(common_pk_[commit_qc.network_id()].X.c0).c_str());
+        view_block::protobuf::QcItem* commit_qc) {
+    auto backend = pq::MlDsaBackend::Create();
+    if (backend == nullptr || genesis_nodes.empty()) {
         return false;
     }
-#endif
 
-    agg_sign->to_affine_coordinates();
-    SHARDORA_DEBUG("agg sign success shard: %u_%u, hash: %s, pk: %s, sign x: %s",
-        commit_qc.network_id(), commit_qc.pool_index(),  common::Encode::HexEncode(qc_hash).c_str(),
-        libBLS::ThresholdUtils::fieldElementToString(common_pk_[commit_qc.network_id()].X.c0).c_str(),
-        libBLS::ThresholdUtils::fieldElementToString(agg_sign->X).c_str());
+    const uint32_t n = genesis_nodes.size();
+    const uint32_t quorum = n - (n - 1) / 3;
+    auto qc_hash = hotstuff::GetQCMsgHash(*commit_qc);
+    std::vector<pq::Bytes> pks;
+    for (const auto& node : genesis_nodes) {
+        pks.push_back(node->pubkey);
+    }
+
+    std::vector<uint32_t> signers;
+    std::vector<pq::Bytes> sigs;
+    for (uint32_t i = 0; i < quorum; ++i) {
+        pq::Bytes sig;
+        if (!backend->Sign(genesis_nodes[i]->prikey, qc_hash, &sig)) {
+            SHARDORA_ERROR("genesis ml-dsa sign failed: %u", i);
+            return false;
+        }
+
+        signers.push_back(i);
+        sigs.push_back(std::move(sig));
+    }
+
+    pq::PqAggregate agg;
+    if (!backend->Aggregate(pks, signers, sigs, qc_hash, &agg)) {
+        return false;
+    }
+
+    commit_qc->set_pq_suite(pq::kPqSuiteName);
+    commit_qc->set_pq_signers(std::string(
+        reinterpret_cast<const char*>(agg.signer_bitmap.data()), agg.signer_bitmap.size()));
+    commit_qc->set_pq_proof(agg.proof);
+    commit_qc->set_pq_slot_epoch(0);
+    commit_qc->set_sign_x(pq::PqCrypto::MakeSignXPlaceholder(pq::kPqSuiteName, agg));
+    commit_qc->set_sign_y("0");
     return true;
-} catch (std::exception& e) {
-    SHARDORA_ERROR("catch bls exception: %s", e.what());
-    return false;
 }
 
 void GenesisBlockInit::AddBlockItemToCache(
@@ -1490,12 +1178,6 @@ void GenesisBlockInit::AddBlockItemToCache(
             join_info.stoke(),
             db_batch);
         
-        if (join_info.g2_req().verify_vec_size() <= 0) {
-            SHARDORA_DEBUG("success handle kElectJoin tx: %s, not has verfications.",
-                common::Encode::HexEncode(join_info.addr()).c_str());
-            continue;
-        }
-
         prefix_db_->SaveNodeVerificationVector(join_info.addr(), join_info, db_batch);
         SHARDORA_DEBUG("success handle kElectJoin tx: %s, net: %u, pool: %u, height: %lu, local net id: %u",
             common::Encode::HexEncode(join_info.addr()).c_str(), 
@@ -1807,8 +1489,14 @@ void GenesisBlockInit::InitShardGenesisAccount() {
 
             SHARDORA_DEBUG("now handle line: %s", lines[i]);
             //assert(strlen(items[0]) == 64);
-            std::shared_ptr<security::Security> secptr = std::make_shared<security::Ecdsa>();
-            secptr->SetPrivateKey(common::Encode::HexDecode(items[0]));
+            std::shared_ptr<security::Security> secptr = std::make_shared<security::Oqs>();
+            if (secptr->SetPrivateKey(common::Encode::HexDecode(items[0])) != security::kSecuritySuccess) {
+                // init_accounts files hold ECDSA client accounts, not node identities.
+                std::shared_ptr<security::Security> ecc = std::make_shared<security::Ecdsa>();
+                ecc->SetPrivateKey(common::Encode::HexDecode(items[0]));
+                secptr = ecc;
+            }
+
             auto pool_idx = common::GetAddressPoolIndex(secptr->GetAddress());
             pool_index_map[pool_idx][secptr->GetAddress()] = 0;
             ++net_pool_index_map_addr_count_;

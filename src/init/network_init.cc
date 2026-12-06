@@ -40,6 +40,7 @@
 #include "protos/get_proto_hash.h"
 #include "protos/prefix_db.h"
 #include "security/ecdsa/ecdsa.h"
+#include "security/oqs/oqs.h"
 #include "security/ecdsa/sodium_private_key.h"
 #include "timeblock/time_block_manager.h"
 #include "timeblock/time_block_utils.h"
@@ -489,8 +490,6 @@ void NetworkInit::HandleMessage(const transport::MessagePtr& msg_ptr) {
         ADD_DEBUG_PROCESS_TIMESTAMP();
         HandleNewBlock();
         ADD_DEBUG_PROCESS_TIMESTAMP();
-        bls_mgr_->PoolTimerMessage();
-        ADD_DEBUG_PROCESS_TIMESTAMP();
         pools_mgr_->PoolTimerMessage();
         ADD_DEBUG_PROCESS_TIMESTAMP();
     }
@@ -583,31 +582,28 @@ int NetworkInit::InitSecurity() {
         // Return a special status to indicate we need to wait for private key update
         return kInitWaitingForPrivateKey;
     }
-    SHARDORA_DEBUG("prikey1: %s", prikey.c_str());
-    SHARDORA_DEBUG("prikey2: %s", common::Encode::HexEncode(common::Encode::HexDecode(prikey)).c_str());
 
-    security_ = std::make_shared<security::Ecdsa>();
-    auto bytes_prikey = common::Encode::HexDecode(prikey);
-    if (bytes_prikey.size() == security::kPrivateKeySize) {
-        if (security_->SetPrivateKey(bytes_prikey) != security::kSecuritySuccess) { 
-            INIT_ERROR("init security failed!");
-            return kInitError;
-        }
-    } else {
-        if (security::KeyManager::Instance().Initialize(bytes_prikey) != security::kSecuritySuccess) {
-            INIT_ERROR("init security failed!");
+    // PQC only: the node key is the ML-DSA-44 account blob (secret key || public key).
+    auto oqs = std::make_shared<security::Oqs>();
+    if (prikey == "GENERATE") {
+        // Throwaway identity for the genesis tool (-U/-S/-C); never used for a running node.
+        if (oqs->GenerateKeyPair(nullptr) != security::kSecuritySuccess) {
+            INIT_ERROR("generate ml-dsa key failed");
             return kInitError;
         }
 
-        if (security_->SetPrivateKey(
-                (const char*)security::KeyManager::Instance().GetProtectedKey(), 
-                security::KeyManager::Instance().GetKeyLength()) != security::kSecuritySuccess) { 
-            INIT_ERROR("init security failed!");
-            return kInitError;
-        }
+        security_ = oqs;
+        return kInitSuccess;
     }
-    
 
+    auto bytes_prikey = common::Encode::HexDecode(prikey);
+    if (oqs->SetPrivateKey(bytes_prikey) != security::kSecuritySuccess) {
+        INIT_ERROR("init security failed: prikey must be a %u byte ml-dsa-44 key blob",
+            (uint32_t)security::Oqs::kPrikeyBlobSize);
+        return kInitError;
+    }
+
+    security_ = oqs;
     return kInitSuccess;
 }
 
@@ -624,30 +620,12 @@ int NetworkInit::UpdatePrivateKey(const std::string& new_private_key) {
     }
     
     // Create new security object to verify private key
-    auto new_security = std::make_shared<security::Ecdsa>();
-    
-    // Determine if decryption is needed based on private key length
-    if (new_private_key.size() == security::kPrivateKeySize) {
-        // Raw private key (32 bytes)
-        if (new_security->SetPrivateKey(new_private_key) != security::kSecuritySuccess) { 
-            SHARDORA_ERROR("Failed to set new private key (raw format)!");
-            return kInitError;
-        }
-    } else {
-        // Encrypted private key, needs decryption first
-        if (security::KeyManager::Instance().Initialize(new_private_key) != security::kSecuritySuccess) {
-            SHARDORA_ERROR("Failed to initialize KeyManager with new private key!");
-            return kInitError;
-        }
-
-        if (new_security->SetPrivateKey(
-                (const char*)security::KeyManager::Instance().GetProtectedKey(), 
-                security::KeyManager::Instance().GetKeyLength()) != security::kSecuritySuccess) { 
-            SHARDORA_ERROR("Failed to set new private key (encrypted format)!");
-            return kInitError;
-        }
+    auto new_security = std::make_shared<security::Oqs>();
+    if (new_security->SetPrivateKey(new_private_key) != security::kSecuritySuccess) {
+        SHARDORA_ERROR("Failed to set new private key (ml-dsa blob expected)!");
+        return kInitError;
     }
-    
+
     // Get new address
     std::string new_address = new_security->GetAddress();
     
@@ -716,7 +694,7 @@ int NetworkInit::InitHttpServerForPrivateKeyWait() {
     
     // Create a temporary empty security object just for HTTP handler initialization
     // This will be replaced with the real one after private key is received
-    auto temp_security = std::make_shared<security::Ecdsa>();
+    auto temp_security = std::make_shared<security::Oqs>();
     
     // Set private key update callback
     http_handler_.SetPrivateKeyUpdateCallback(
@@ -891,26 +869,12 @@ int NetworkInit::InitConfigWithArgs(int argc, char** argv) {
             exit(1);
         }
 
-        auto security = std::make_shared<security::Ecdsa>();
-        if (raw_data.size() == security::kPrivateKeySize) {
-            if (security->SetPrivateKey(raw_data) != security::kSecuritySuccess) { 
-                INIT_ERROR("init security failed!");
-                return kInitError;
-            }
-        } else {
-            if (security::KeyManager::Instance().Initialize(raw_data) != security::kSecuritySuccess) {
-                INIT_ERROR("init security failed!");
-                return kInitError;
-            }
-
-            if (security->SetPrivateKey(
-                    (const char*)security::KeyManager::Instance().GetProtectedKey(), 
-                    security::KeyManager::Instance().GetKeyLength()) != security::kSecuritySuccess) { 
-                INIT_ERROR("init security failed!");
-                return kInitError;
-            }
+        auto security = std::make_shared<security::Oqs>();
+        if (security->SetPrivateKey(raw_data) != security::kSecuritySuccess) {
+            INIT_ERROR("init security failed!");
+            return kInitError;
         }
-        
+
         std::string encrypted_binary = shardora::security::KeyManager::SealKey(raw_data);
         if (!encrypted_binary.empty()) {
             std::cout << encrypted_binary << ":" << common::Encode::HexEncode(security->GetAddress()) << std::endl;
@@ -1379,9 +1343,10 @@ void NetworkInit::GetNetworkNodesFromConf(
     auto prefix_db = std::make_shared<protos::PrefixDb>(db);
     auto get_sks_func = [](FILE *fd, std::vector<std::string>& sks, int32_t count, bool reuse) {
         if (reuse) {
-            char data[1024*1024] = {0};
-            fread(data, 1, sizeof(data), fd);
-            auto lines = common::Split<1024>(data, '\n');
+            std::string big(count > 0 ? (size_t)count * 16384 + 4096 : 4096, '\0');
+            size_t got = fread(&big[0], 1, big.size() - 1, fd);
+            big.resize(got);
+            auto lines = common::Split<1024>(big.c_str(), '\n');
             for (uint32_t i = 0; i < lines.Count(); ++i) {
                 auto items = common::Split<>(lines[i], '\t');
                 if (items.Count() != 2) {
@@ -1389,16 +1354,20 @@ void NetworkInit::GetNetworkNodesFromConf(
                 }
 
                 sks.push_back(common::Encode::HexDecode(items[0]));
-                SHARDORA_DEBUG("reuse private key: %s", items[0]);
             }
         } else {
             for (int32_t i = 0; i < count; i++) {
-                sks.push_back(common::Random::RandomString(32));
-                std::shared_ptr<security::Security> secptr = std::make_shared<security::Ecdsa>();
-                secptr->SetPrivateKey(sks[i]);
-                auto data = common::Encode::HexEncode(sks[i]) + "\t" + common::Encode::HexEncode(secptr->GetPublicKey()) + "\n";
+                auto oqs = std::make_shared<security::Oqs>();
+                std::string blob;
+                if (oqs->GenerateKeyPair(&blob) != security::kSecuritySuccess) {
+                    SHARDORA_FATAL("generate ml-dsa key failed");
+                    return;
+                }
+
+                sks.push_back(blob);
+                auto data = common::Encode::HexEncode(blob) + "\t" + common::Encode::HexEncode(oqs->GetPublicKey()) + "\n";
                 fwrite(data.c_str(), 1, data.size(), fd);
-                SHARDORA_DEBUG("random private key: %s", common::Encode::HexEncode(sks[i]).c_str());
+                SHARDORA_DEBUG("generated ml-dsa genesis key %d", i);
             }
         }
     };
@@ -1442,12 +1411,16 @@ void NetworkInit::GetNetworkNodesFromConf(
         for (uint32_t i = 0; i < n; i++) {
             SHARDORA_DEBUG("use private key: %d, %s", i, common::Encode::HexEncode(shard_sks[i]).c_str());
             std::string& sk = shard_sks[i];
-            std::shared_ptr<security::Security> secptr = std::make_shared<security::Ecdsa>();
-            secptr->SetPrivateKey(sk);
+            auto secptr = std::make_shared<security::Oqs>();
+            if (secptr->SetPrivateKey(sk) != security::kSecuritySuccess) {
+                SHARDORA_FATAL("genesis key %d is not an ml-dsa blob, delete the shards files", i);
+                break;
+            }
+
             auto node_ptr = std::make_shared<GenisisNodeInfo>();
             node_ptr->prikey = sk;
             node_ptr->pubkey = secptr->GetPublicKey();
-            node_ptr->id = secptr->GetAddressWithPublicKey(node_ptr->pubkey);
+            node_ptr->id = secptr->GetAddress();
             node_ptr->nonce = 0;
             cons_genesis_nodes.push_back(node_ptr);   
             SHARDORA_DEBUG("shard: %d private key: %s, id: %s", 
@@ -1584,50 +1557,51 @@ bool NetworkInit::DbNewBlockCallback(
     return true;
 }
 
-// Post-quantum QC support. Everything here is a no-op unless the node is configured with
-//   [shardora] pq_enable = true
-//   [shardora] pq_activation_elect_height = <elect height from which PQ QCs are used>
-//   [shardora] pq_rotate_permille = 100      (100 = replace 10% of the positions per epoch)
-// With pq_enable absent or false the BLS path is the only one that runs.
+// Post-quantum QC: always on. A position's key is the member's ML-DSA account public key
+// (ElectItem member pubkey); the QC is the signer bitmap plus the members' individual signatures.
+// [shardora] pq_rotate_permille = 100 (default) replaces 10% of the positions per epoch.
 void NetworkInit::InitPostQuantum() {
-    bool enable = false;
-    uint64_t activation = 0;
     uint32_t rotate_permille = 100;
-    conf_.Get("shardora", "pq_enable", enable);
-    conf_.Get("shardora", "pq_activation_elect_height", activation);
     conf_.Get("shardora", "pq_rotate_permille", rotate_permille);
     pq_rotate_permille_ = rotate_permille;
-    if (!enable) {
-        return;
-    }
-
-    auto backend = pq::FalconPackBackend::Create();
+    auto backend = pq::MlDsaBackend::Create();
     if (backend == nullptr) {
-        INIT_ERROR("pq_enable is set but this binary has no Falcon backend (build with "
-            "-DSHARDORA_PQ_FALCON_DIR); post-quantum QCs stay disabled");
+        INIT_ERROR("ml-dsa backend unavailable");
         return;
     }
 
     auto pq_crypto = std::make_shared<pq::PqCrypto>(backend);
     pq_mgr_ = std::make_shared<pq::PqManager>(
         backend, pq_crypto, prefix_db_, security_, common::GlobalInfo::Instance()->network_id());
+    pq_mgr_->UseAccountKey();
     pq_mgr_->Load();
     hotstuff_mgr_->SetPqCrypto(pq_crypto);
-    pq::PqSwitch::Instance()->Configure(true, activation);
-    SHARDORA_WARN("post-quantum QC enabled, activation elect height: %lu, rotate permille: %u",
-        activation, rotate_permille);
+    pq_crypto->SetEnsureCallback([this](uint64_t elect_height) -> bool {
+        static std::mutex ensure_mu;
+        std::lock_guard<std::mutex> g(ensure_mu);
+        auto net_id = common::GlobalInfo::Instance()->network_id();
+        if (elect_height == 0 || elect_height == common::kInvalidUint64) {
+            return false;
+        }
+
+        auto members = elect_mgr_->GetNetworkMembersWithHeight(elect_height, net_id, nullptr, nullptr);
+        if (members == nullptr) {
+            return false;
+        }
+
+        PqOnElection(net_id, elect_height, members);
+        return true;
+    });
+    SHARDORA_WARN("post-quantum QC enabled, rotate permille: %u", rotate_permille);
 }
 
-// Drives the post-quantum slot table from an election block. Only called when the switch is on.
-// Positions follow the member order of the election; the PQ key of each member is the one it
-// announced in its join-elect transaction (JoinElectInfo.pq_public_key), read from the stored
-// join info that every node holds for every member.
+// Drives the slot table from an election block. Positions follow the member order of the
+// election; the key of each member is its account public key.
 void NetworkInit::PqOnElection(
         uint32_t sharding_id,
         uint64_t elect_height,
         const common::MembersPtr& members) {
     if (pq_mgr_ == nullptr || members == nullptr ||
-            !pq::PqSwitch::Instance()->UseForElectHeight(elect_height) ||
             sharding_id != common::GlobalInfo::Instance()->network_id()) {
         return;
     }
@@ -1636,20 +1610,17 @@ void NetworkInit::PqOnElection(
     std::vector<std::pair<std::string, pq::Bytes>> keys;
     for (const auto& m : *members) {
         member_ids.push_back(m->id);
-        bls::protobuf::JoinElectInfo join_info;
-        if (prefix_db_->GetNodeVerificationVector(m->id, &join_info) && join_info.has_pq_public_key()) {
-            keys.emplace_back(m->id, join_info.pq_public_key());
-        }
+        keys.emplace_back(m->id, m->pubkey);
     }
 
     // The seed must be identical on every node: the time block's vss random.
     const std::string seed = std::to_string(vss_mgr_->EpochRandom());
     if (pq_mgr_->OnElection(elect_height, member_ids, keys, seed, pq_rotate_permille_)) {
-        SHARDORA_WARN("pq slot table updated, elect height: %lu, members: %u, keys announced: %u",
-            elect_height, (uint32_t)member_ids.size(), (uint32_t)keys.size());
+        SHARDORA_WARN("pq slot table updated, elect height: %lu, members: %u",
+            elect_height, (uint32_t)member_ids.size());
     } else {
-        SHARDORA_DEBUG("pq slot table unchanged at elect height: %lu, members: %u, keys announced: %u",
-            elect_height, (uint32_t)member_ids.size(), (uint32_t)keys.size());
+        SHARDORA_DEBUG("pq slot table unchanged at elect height: %lu, members: %u",
+            elect_height, (uint32_t)member_ids.size());
     }
 }
 
@@ -1669,7 +1640,6 @@ void NetworkInit::HandleTimeBlock(
     if (block.has_timer_block()) {
         auto vss_random = block.timer_block().vss_random();
         hotstuff_mgr_->OnTimeBlock(block.timer_block().timestamp(), block.height(), vss_random, tx.nonce());
-        bls_mgr_->OnTimeBlock(block.timer_block().timestamp(), block.height(), vss_random);
         tm_block_mgr_->OnTimeBlock(block.timer_block().timestamp(), block.height(), vss_random);
         vss_mgr_->OnTimeBlock(view_block);
         SHARDORA_DEBUG("new time block called height: %lu, tm: %lu", block.height(), vss_random);
@@ -1736,11 +1706,6 @@ void NetworkInit::HandleElectionBlock(
         elect_block);
     hotstuff_mgr_->OnNewElectBlock(sharding_id, elect_height, members, common_pk, sec_key);
     PqOnElection(sharding_id, elect_height, members);
-    bls_mgr_->OnNewElectBlock(
-        sharding_id, 
-        block->height(), 
-        latest_valid_elect_height_,
-        elect_block);
     pools_mgr_->OnNewElectBlock(sharding_id, elect_height, members);
     kv_sync_->OnNewElectBlock(sharding_id, block->height());
     network::UniversalManager::Instance()->OnNewElectBlock(
@@ -1908,48 +1873,6 @@ void NetworkInit::SendJoinElectTransaction() {
         SHARDORA_DEBUG("Sending join_elect without stake");
     }
     
-    // Check if user has already sent g2_req in a previous join_elect transaction
-    // by checking if NodeVerificationVector exists in database (saved from consensus block)
-    bls::protobuf::JoinElectInfo previous_join_info;
-    bool has_sent_g2_req = prefix_db_->GetNodeVerificationVector(
-        security_->GetAddress(), &previous_join_info);
-    
-    auto n = common::GlobalInfo::Instance()->each_shard_max_members();
-    auto t = common::GetSignerCount(n);
-    
-    if (has_sent_g2_req && previous_join_info.has_g2_req() && 
-        previous_join_info.g2_req().verify_vec_size() == t) {
-        // User has already sent g2_req in a previous transaction (confirmed in consensus block)
-        // No need to send it again, leave join_info.g2_req empty
-        SHARDORA_DEBUG("User has already sent g2_req in previous join_elect (found in consensus block), "
-            "skipping g2_req in this transaction. verify_vec_size: %d",
-            previous_join_info.g2_req().verify_vec_size());
-    } else {
-        // First time sending join_elect, or previous g2_req was invalid
-        // Must include g2_req in this transaction
-        auto* req = join_info.mutable_g2_req();
-        auto res = prefix_db_->GetBlsVerifyG2(security_->GetAddress(), req);
-        if (!res || req->verify_vec_size() != t) {
-            CreateContribution(req);
-        }
-#ifndef NDEBUG
-        //assert(req->verify_vec_size() >= t);
-#endif
-        SHARDORA_DEBUG("First time sending join_elect or no valid g2_req in consensus block, "
-            "including g2_req in transaction. verify_vec_size: %d", req->verify_vec_size());
-    }
-
-    // Post-quantum mode: announce this node's slot verification key together with the join.
-    if (pq_mgr_ != nullptr && pq::PqSwitch::Instance()->enabled()) {
-        pq::Bytes pq_pk;
-        if (!pq_mgr_->EnsureLocalKey(0, &pq_pk) || pq_pk.empty()) {
-            SHARDORA_ERROR("pq enabled but no local pq key could be created, join elect not sent");
-            return;
-        }
-
-        join_info.set_pq_public_key(pq_pk);
-    }
-
     new_tx->set_value(SerializeDeterministic(join_info));
     transport::TcpTransport::Instance()->SetMessageHash(msg);
     auto tx_hash = pools::GetTxMessageHash(*new_tx);
@@ -2018,32 +1941,6 @@ void NetworkInit::SendRedeemStakeTransaction() {
     uint32_t pos = common::kInvalidUint32;
     prefix_db_->GetLocalElectPos(security_->GetAddress(), &pos);
     join_info.set_member_idx(pos);
-    
-    // Check if user has already sent g2_req in a previous join_elect transaction
-    // by checking if NodeVerificationVector exists in database (saved from consensus block)
-    bls::protobuf::JoinElectInfo previous_join_info;
-    bool has_sent_g2_req = prefix_db_->GetNodeVerificationVector(
-        security_->GetAddress(), &previous_join_info);
-    
-    auto n = common::GlobalInfo::Instance()->each_shard_max_members();
-    auto t = common::GetSignerCount(n);
-    
-    if (has_sent_g2_req && previous_join_info.has_g2_req() && 
-        previous_join_info.g2_req().verify_vec_size() == t) {
-        // User has already sent g2_req in a previous transaction (confirmed in consensus block)
-        // No need to send it again for redeem operation
-        SHARDORA_DEBUG("Redeem: User has already sent g2_req in previous join_elect (found in consensus block), "
-            "skipping g2_req in redeem transaction. verify_vec_size: %d",
-            previous_join_info.g2_req().verify_vec_size());
-    } else {
-        // First time or previous g2_req was invalid, must include g2_req
-        auto* req = join_info.mutable_g2_req();
-        auto res = prefix_db_->GetBlsVerifyG2(security_->GetAddress(), req);
-        if (!res || req->verify_vec_size() != t) {
-            CreateContribution(req);
-        }
-        SHARDORA_DEBUG("Redeem: Including g2_req in transaction. verify_vec_size: %d", req->verify_vec_size());
-    }
     
     new_tx->set_value(SerializeDeterministic(join_info));
     transport::TcpTransport::Instance()->SetMessageHash(msg);

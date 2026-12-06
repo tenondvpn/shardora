@@ -3,6 +3,7 @@
 #include <map>
 #include <set>
 
+#include "common/log.h"
 #include "protos/prefix_db.h"
 #include "security/security.h"
 
@@ -11,7 +12,7 @@ namespace shardora {
 namespace pq {
 
 bool PqManager::Load() {
-    if (!PqSwitch::Instance()->enabled() || prefix_db_ == nullptr) {
+    if (prefix_db_ == nullptr) {
         return false;
     }
 
@@ -23,14 +24,6 @@ bool PqManager::Load() {
     SlotTable table;
     if (!table.Deserialize(data) || !crypto_->SetSlotTable(table)) {
         return false;
-    }
-
-    uint64_t epoch = 0;
-    std::string secret;
-    if (prefix_db_->GetPqSecretKey(security_, sharding_id_, &epoch, &secret)) {
-        std::lock_guard<std::mutex> g(mu_);
-        local_secret_ = secret;
-        local_epoch_ = epoch;
     }
 
     BindLocalPosition(table);
@@ -77,6 +70,18 @@ void PqManager::BindLocalPosition(const SlotTable& table) {
     crypto_->ClearLocal();
 }
 
+// The slot key of this node is its account key (secret key || public key of the ML-DSA account).
+void PqManager::UseAccountKey() {
+    if (security_ == nullptr) {
+        return;
+    }
+
+    auto raw = security_->GetPrikey();
+    std::lock_guard<std::mutex> g(mu_);
+    local_secret_.assign(raw.first, raw.second);
+    local_public_ = security_->GetPublicKey();
+}
+
 bool PqManager::EnsureLocalKey(uint64_t slot_epoch, Bytes* public_key) {
     if (backend_ == nullptr) {
         return false;
@@ -119,7 +124,7 @@ bool PqManager::OnElection(
         const std::vector<std::pair<std::string, Bytes>>& announced_keys,
         const std::string& seed,
         uint32_t ratio_permille) {
-    if (!PqSwitch::Instance()->UseForElectHeight(elect_height) || member_ids.empty()) {
+    if (member_ids.empty()) {
         return false;
     }
 
@@ -185,6 +190,10 @@ bool PqManager::OnElection(
     }
 
     auto retired = table.SelectRetired(elect_height, seed, ratio_permille, prefer);
+    SHARDORA_DEBUG("pq rotation: elect height %lu, positions %u, owners %u, candidates %u, "
+        "retire quota %u, offline preferred %u",
+        elect_height, (unsigned)table.size(), (unsigned)owners.size(),
+        (unsigned)candidates.size(), (unsigned)retired.size(), (unsigned)prefer.size());
     if (retired.size() > candidates.size()) {
         retired.resize(candidates.size());
     }

@@ -1241,16 +1241,7 @@ int32_t TxPoolManager::HandleElectTx(const transport::MessagePtr& msg_ptr) {
         }
     }
 
-    auto n = common::GlobalInfo::Instance()->each_shard_max_members();
-    auto t = common::GetSignerCount(n);
-    if (join_info.g2_req().verify_vec_size() != t) {
-        SHARDORA_DEBUG("join des shard error: %d,  %d, "
-            "join_info.g2_req().verify_vec_size() != t %u : %u",
-            tmp_shard, msg_ptr->address_info->sharding_id(),
-            join_info.g2_req().verify_vec_size(), t);
-        return transport::kRequestInvalid;
-    }
-    
+    // PQC only: no BLS g2_req to check.
     SHARDORA_DEBUG("elect tx msg hash is %s", 
         common::Encode::HexEncode(msg_ptr->msg_hash).c_str());
     msg_ptr->msg_hash = msg_hash;

@@ -174,6 +174,16 @@ bool PqCrypto::VerifyQc(
     return true;
 }
 
+bool PqCrypto::VerifyQcWithKeys(
+        const std::vector<Bytes>& pks, const Bytes& msg_hash, const PqAggregate& agg) {
+    uint32_t count = 0;
+    if (backend_ == nullptr || pks.empty() || !backend_->VerifyAggregate(pks, msg_hash, agg, &count)) {
+        return false;
+    }
+
+    return count >= QuorumSize((uint32_t)pks.size());
+}
+
 void PqCrypto::PruneBefore(uint64_t view) {
     std::lock_guard<std::mutex> g(mu_);
     for (auto it = collections_.begin(); it != collections_.end();) {

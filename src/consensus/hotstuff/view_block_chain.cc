@@ -431,7 +431,9 @@ std::shared_ptr<ViewBlock> ViewBlockChain::GetViewBlockWithView(
             }
 
             auto latest_commited_block = LatestCommittedBlock();
-            if (view_block_ptr->view_block->qc().view() > latest_commited_block->qc().view()) {
+            // A freshly joined node has no committed block yet; anything it holds is newer.
+            if (latest_commited_block == nullptr ||
+                    view_block_ptr->view_block->qc().view() > latest_commited_block->qc().view()) {
                 return view_block_ptr->view_block;
             }
         }
@@ -2299,6 +2301,13 @@ void ViewBlockChain::UpdateHighViewBlock(const view_block::protobuf::QcItem& qc_
     if (chain_type_ == kLocalChain && !IsQcTcValid(view_block_ptr->qc())) {
         view_block_ptr->mutable_qc()->set_sign_x(qc_item.sign_x());
         view_block_ptr->mutable_qc()->set_sign_y(qc_item.sign_y());
+        if (qc_item.has_pq_suite()) {
+            auto* q = view_block_ptr->mutable_qc();
+            q->set_pq_suite(qc_item.pq_suite());
+            q->set_pq_signers(qc_item.pq_signers());
+            q->set_pq_proof(qc_item.pq_proof());
+            q->set_pq_slot_epoch(qc_item.pq_slot_epoch());
+        }
     }
 
     if (chain_type_ == kLocalChain) {

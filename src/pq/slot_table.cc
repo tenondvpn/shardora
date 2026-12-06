@@ -223,7 +223,8 @@ const std::vector<Slot>* SlotTable::SlotsAtEpoch(uint64_t epoch) const {
     // The table in force at `epoch` is the latest snapshot taken at or before it.
     auto it = history_.upper_bound(epoch);
     if (it == history_.begin()) {
-        return nullptr;
+        // Only the genesis QCs predate the first snapshot; they are signed by the genesis members.
+        return history_.empty() ? nullptr : &history_.begin()->second;
     }
 
     --it;

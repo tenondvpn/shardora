@@ -257,11 +257,12 @@ Status Crypto::VerifyQC(
     // A QC carrying a post-quantum suite is verified by the PQ path only; every other QC keeps
     // going through the BLS code below, whatever the switch says.
     if (qc.has_pq_suite() && !qc.pq_suite().empty()) {
-        if (!pq::PqSwitch::Instance()->UseForElectHeight(qc.elect_height())) {
-            return Status::kBlsVerifyFailed;
-        }
-
         return PqVerifyQC(qc);
+    }
+
+    if (true) {
+        SHARDORA_ERROR("qc without pq proof rejected, elect height: %lu", qc.elect_height());
+        return Status::kBlsVerifyFailed;
     }
 
     auto msg_hash = GetQCMsgHash(qc);
@@ -299,10 +300,6 @@ Status Crypto::VerifyTC(
         uint32_t sharding_id,
         const TC& tc) {
     if (tc.has_pq_suite() && !tc.pq_suite().empty()) {
-        if (!pq::PqSwitch::Instance()->UseForElectHeight(tc.elect_height())) {
-            return Status::kBlsVerifyFailed;
-        }
-
         return PqVerifyQC(tc);
     }
 
@@ -380,12 +377,6 @@ Status Crypto::VerifyMessage(const transport::MessagePtr& msg_ptr) {
         return Status::kError;
     }
     
-    if (mem_ptr->bls_publick_key == libff::alt_bn128_G2::zero()) {
-        SHARDORA_DEBUG("verify sign failed, backup invalid bls pk: %s",
-            common::Encode::HexEncode(mem_ptr->id).c_str());
-        return Status::kError;
-    }
-
     auto msg_hash = transport::TcpTransport::Instance()->GetHeaderHashForSign(msg_ptr->header);
     if (security() && security()->Verify(
             msg_hash,
@@ -399,11 +390,15 @@ Status Crypto::VerifyMessage(const transport::MessagePtr& msg_ptr) {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Post-quantum path. Nothing below is reachable unless pq::PqSwitch is on and a PqCrypto is set.
+// Post-quantum path. Nothing below is reachable unless a PqCrypto is set.
 // ---------------------------------------------------------------------------------------------
 
-Status Crypto::PqPartialSign(const HashStr& msg_hash, std::string* pq_sig) {
+Status Crypto::PqPartialSign(uint64_t elect_height, const HashStr& msg_hash, std::string* pq_sig) {
     auto pq = pq_crypto();
+    if (pq != nullptr) {
+        pq->EnsureTable(elect_height);
+    }
+
     if (pq == nullptr || !pq->HasLocal()) {
         return Status::kError;
     }
@@ -430,6 +425,7 @@ Status Crypto::PqAddVoteAndAggregate(
 
     // The QC is checked against the slot table in force for this elect height. The table's
     // epoch is what the signers are validated against, and it travels inside the QC.
+    pq->EnsureTable(elect_height);
     pq::SlotTable table;
     if (!pq->GetSlotTable(&table)) {
         return Status::kElectItemNotFound;
@@ -493,7 +489,24 @@ Status Crypto::PqVerifyQC(const QC& qc) {
         return Status::kBlsVerifyFailed;
     }
 
+    if (qc.network_id() != common::GlobalInfo::Instance()->network_id()) {
+        // Another shard's QC: check against that shard's members at the QC's elect height.
+        auto item = GetElectItem(qc.network_id(), qc.elect_height());
+        if (!item || item->Members() == nullptr) {
+            return Status::kElectItemNotFound;
+        }
+
+        std::vector<std::string> pks;
+        for (const auto& m : *item->Members()) {
+            pks.push_back(m->pubkey);
+        }
+
+        return pq->VerifyQcWithKeys(pks, GetQCMsgHash(qc), agg) ?
+            Status::kSuccess : Status::kBlsVerifyFailed;
+    }
+
     uint32_t signers = 0;
+    pq->EnsureTable(qc.elect_height());
     if (!pq->VerifyQc(qc.pq_slot_epoch(), GetQCMsgHash(qc), agg, &signers)) {
         SHARDORA_ERROR("pq verify qc failed, view: %lu, elect height: %lu, slot epoch: %lu",
             qc.view(), qc.elect_height(), qc.pq_slot_epoch());

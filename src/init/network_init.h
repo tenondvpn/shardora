@@ -30,7 +30,7 @@
 #include <libff/algebra/curves/alt_bn128/alt_bn128_init.hpp>
 #include <protos/prefix_db.h>
 #include <pq/pq_manager.h>
-#include <pq/falcon_pack_backend.h>
+#include <pq/mldsa_backend.h>
 
 namespace shardora {
 

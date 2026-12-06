@@ -46,6 +46,8 @@ public:
     int Init();
     int Join(uint32_t network_id);
     uint64_t latest_height(uint32_t network_id);
+    // Block height of the latest stored election block of the shard (0 if none).
+    uint64_t LatestElectBlockHeight(uint32_t network_id);
     common::MembersPtr OnNewElectBlock(
         uint64_t height,
         const std::shared_ptr<elect::protobuf::ElectBlock>& elect_block,

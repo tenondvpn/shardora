@@ -53,7 +53,8 @@ int Bootstrap::Init(common::Config& config, std::shared_ptr<security::Security>&
 
         std::string pubkey = common::Encode::HexDecode(
             std::string(field_split[0], field_split.SubLen(0)));
-        if (pubkey.size() != security::kPublicCompressKeySize) {
+        // PQC only: node identity is the 1312-byte ML-DSA-44 public key.
+        if (pubkey.size() != 1312 && pubkey.size() != security::kPublicCompressKeySize) {
             SHARDORA_DEBUG("invalid public key: %s", split[i]);
             continue;
         }

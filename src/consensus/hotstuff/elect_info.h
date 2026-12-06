@@ -34,16 +34,13 @@ public:
             members_(members), local_member_(nullptr), elect_height_(0), security_ptr_(security) {
         valid_leaders_ = std::make_shared<common::Members>();
         for (uint32_t i = 0; i < members->size(); i++) {
-            if ((*members)[i]->bls_publick_key != libff::alt_bn128_G2::zero()) {
-                valid_leaders_->push_back((*members)[i]);
-            }
+            // PQC only: every member holds a position key (its account key).
+            valid_leaders_->push_back((*members)[i]);
 
             if ((*members)[i]->id == security_ptr_->GetAddress()) {
                 local_member_ = (*members)[i];
                 // //assert(local_member_->bls_publick_key != libff::alt_bn128_G2::zero());
-                if (local_member_->bls_publick_key != libff::alt_bn128_G2::zero()) {
-                    bls_valid_ = true;
-                } 
+                bls_valid_ = true;
             }
         }
         
@@ -201,6 +198,10 @@ public:
         SHARDORA_DEBUG("new elect coming sharding: %u, elect height: %lu, common pk: %s",
             sharding_id, elect_item->ElectHeight(), val.c_str());
     #endif
+    }
+
+    uint64_t LatestElectBlockHeight(uint32_t sharding_id) const {
+        return elect_mgr_ ? elect_mgr_->LatestElectBlockHeight(sharding_id) : 0;
     }
 
     std::shared_ptr<ElectItem> GetElectItem(uint32_t sharding_id, const uint64_t elect_height) const {

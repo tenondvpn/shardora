@@ -1439,33 +1439,13 @@ Status Hotstuff::VerifyFollower(const transport::MessagePtr& msg_ptr) {
         return Status::kError;
     }
 
-    if (member->backup_ecdh_key.empty()) {
-        if (crypto_->security()->GetEcdhKey(
-                member->pubkey,
-                &member->backup_ecdh_key) != security::kSecuritySuccess) {
-            SHARDORA_DEBUG("verify follower get ecdh key failed: %s", 
-                common::Encode::HexEncode(member->id).c_str());
-            return Status::kError;
-        }
-    }
-    
+    // The vote message is authenticated by the member's ML-DSA signature over the header hash
+    // (carried in the legacy ecdh_encrypt field); ML-DSA has no key agreement.
     auto msg_hash = transport::TcpTransport::Instance()->GetHeaderHashForSign(
         msg_ptr->header);
-    std::string decrypt_msg;
-    security::RawPrivateKey ecdh_key = std::make_pair(
-        member->backup_ecdh_key.c_str(), 
-        member->backup_ecdh_key.size());
-    if (crypto_->security()->Decrypt(
-            msg_ptr->header.ecdh_encrypt(), 
-            ecdh_key, 
-            &decrypt_msg) != security::kSecuritySuccess) {
-        SHARDORA_DEBUG("verify follower encrypt failed: %s", 
-            common::Encode::HexEncode(member->id).c_str());
-        return Status::kError;
-    }
-
-    if (memcmp(decrypt_msg.c_str(), msg_hash.c_str(), msg_hash.size()) != 0) {
-        SHARDORA_DEBUG("verify follower encrypt failed: %s", 
+    if (crypto_->security()->Verify(
+            msg_hash, member->pubkey, msg_ptr->header.ecdh_encrypt()) != security::kSecuritySuccess) {
+        SHARDORA_DEBUG("verify follower signature failed: %s",
             common::Encode::HexEncode(member->id).c_str());
         return Status::kError;
     }
@@ -1596,9 +1576,8 @@ Status Hotstuff::HandleVoteMsgImpl(const transport::MessagePtr& msg_ptr) {
     }
 
     auto now_tm_ms = common::TimeUtils::TimestampMs();
-    const bool use_pq = crypto()->UsePq(elect_height);
     Status ret = Status::kError;
-    if (use_pq) {
+    {
         // Post-quantum: verify and collect the individual signature; once a quorum exists the
         // QC's pq_* fields and the sign_x placeholder are filled in qc_item.
         if (!vote_msg.has_pq_sig()) {
@@ -1609,16 +1588,6 @@ Status Hotstuff::HandleVoteMsgImpl(const transport::MessagePtr& msg_ptr) {
 
         ret = crypto()->PqAddVoteAndAggregate(
             elect_height, vote_msg.view(), qc_hash, replica_idx, vote_msg.pq_sig(), &qc_item);
-    } else {
-        ret = crypto()->ReconstructAndVerifyThresSign(
-            msg_ptr,
-            elect_height,
-            vote_msg.view(),
-            qc_hash,
-            replica_idx, 
-            vote_msg.sign_x(),
-            vote_msg.sign_y(),
-            reconstructed_sign);
     }
     if (ret == Status::kInvalidOpposedCount) {
         SHARDORA_WARN("invalid opposed count: %u_%u_%lu", qc_item.network_id(), qc_item.pool_index(), qc_item.view());
@@ -1652,17 +1621,13 @@ Status Hotstuff::HandleVoteMsgImpl(const transport::MessagePtr& msg_ptr) {
     SHARDORA_DEBUG("====2.2 pool: %d, onVote, hash: %s, %d, view: %lu, qc_hash: %s, hash64: %lu, propose_debug: %s, replica: %lu, ",
         pool_idx_,
         common::Encode::HexEncode(vote_msg.view_block_hash()).c_str(),
-        reconstructed_sign == nullptr,
+        0,
         vote_msg.view(),
         common::Encode::HexEncode(qc_hash).c_str(),
         msg_ptr->header.hash64(),
         ProtobufToJson(cons_debug).c_str(),
         vote_msg.replica_idx());
 #endif
-    if (!use_pq) {
-        qc_item.set_sign_x(libBLS::ThresholdUtils::fieldElementToString(reconstructed_sign->X));
-        qc_item.set_sign_y(libBLS::ThresholdUtils::fieldElementToString(reconstructed_sign->Y));
-    }
     // switch view
     SHARDORA_DEBUG("success new set qc view: %lu, %u_%u_%lu",
         qc_item.view(),
@@ -2041,6 +2006,17 @@ Status Hotstuff::VerifyViewBlock(
         return Status::kError;
     }
 
+    // A node that has just joined (new committee member) may have no committed / high block yet;
+    // it must sync first instead of dereferencing a null block.
+    if (view_block_chain->LatestCommittedBlock() == nullptr ||
+            view_block_chain->HighViewBlock() == nullptr) {
+        SHARDORA_WARN("pool: %u, local chain has no committed/high block yet, sync first, propose: %u_%u_%lu",
+            pool_idx_, v_block.qc().network_id(), v_block.qc().pool_index(), v_block.block_info().height());
+        kv_sync_->AddSyncHeight(
+            v_block.qc().network_id(), v_block.qc().pool_index(), 1, 0);
+        return Status::kError;
+    }
+
     if (v_block.block_info().height() <= view_block_chain->LatestCommittedBlock()->block_info().height()) {
         SHARDORA_ERROR("new view block height error: %lu, last commited block height: %lu", 
             v_block.block_info().height(),
@@ -2315,28 +2291,15 @@ Status Hotstuff::ConstructVoteMsg(
     auto qc_hash = GetQCMsgHash(qc_item);
     std::string sign_x, sign_y;
     ADD_DEBUG_PROCESS_TIMESTAMP();
-    if (crypto()->UsePq(elect_height)) {
-        // Post-quantum mode: one individual signature, aggregated by the leader into the QC.
+    {
+        // One individual ML-DSA signature, collected by the leader into the QC.
         std::string pq_sig;
-        if (crypto()->PqPartialSign(qc_hash, &pq_sig) != Status::kSuccess) {
+        if (crypto()->PqPartialSign(elect_height, qc_hash, &pq_sig) != Status::kSuccess) {
             SHARDORA_ERROR("pq sign message is error.");
             return Status::kError;
         }
 
         vote_msg->set_pq_sig(pq_sig);
-    } else {
-        if (crypto()->PartialSign(
-                common::GlobalInfo::Instance()->network_id(),
-                elect_height,
-                qc_hash,
-                &sign_x,
-                &sign_y) != Status::kSuccess) {
-            SHARDORA_ERROR("Sign message is error.");
-            return Status::kError;
-        }
-
-        vote_msg->set_sign_x(sign_x);
-        vote_msg->set_sign_y(sign_y);
     }
     if (!msg_ptr->is_leader) {
         ADD_DEBUG_PROCESS_TIMESTAMP();
@@ -2519,27 +2482,11 @@ Status Hotstuff::SendMsgToLeader(
     header_msg.set_des_dht_key(dht_key.StrKey());
     header_msg.set_type(common::kHotstuffMessage);
     transport::TcpTransport::Instance()->SetMessageHash(header_msg);
-    if (leader->leader_ecdh_key.empty()) {
-        if (crypto_->security()->GetEcdhKey(
-                leader->pubkey,
-                &leader->leader_ecdh_key) != security::kSecuritySuccess) {
-            SHARDORA_DEBUG("verify leader sign failed: %s", 
-                common::Encode::HexEncode(leader->id).c_str());
-            return Status::kError;
-        }
-    }
-
     auto msg_hash = transport::TcpTransport::Instance()->GetHeaderHashForSign(
         header_msg);
     std::string crypt_msg;
-    security::RawPrivateKey ecdh_key = std::make_pair(
-        leader->leader_ecdh_key.c_str(), 
-        leader->leader_ecdh_key.size());
-    if (crypto_->security()->Encrypt(
-            msg_hash, 
-            ecdh_key, 
-            &crypt_msg)!= security::kSecuritySuccess) {
-        SHARDORA_DEBUG("send to leader encrypt failed: %s", 
+    if (crypto_->security()->Sign(msg_hash, &crypt_msg) != security::kSecuritySuccess) {
+        SHARDORA_DEBUG("send to leader sign failed: %s",
             common::Encode::HexEncode(leader->id).c_str());
         return Status::kError;
     }

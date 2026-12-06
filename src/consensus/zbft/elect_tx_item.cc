@@ -437,7 +437,18 @@ void ElectTxItem::JoinNewNodes2ElectNodes(
     // Calculate the number of newly added nodes
     // If the maximum number of nodes is not reached, the newly added nodes are 10% of the current number of nodes
     uint32_t join_count = 0;
-    if (members->size() < common::kEachShardMaxNodeCount) {
+    const uint32_t test_replace = common::GlobalInfo::Instance()->test_replace_count();
+    if (test_replace > 0) {
+        // Test switch: add back exactly as many nodes as were weeded out.
+        join_count = (std::min)(test_replace, (uint32_t)members->size() / 3);
+        if (join_count == 0 && members->size() > 1) {
+            join_count = 1;
+        }
+
+        if (join_count + elect_nodes.size() > common::kEachShardMaxNodeCount) {
+            join_count = common::kEachShardMaxNodeCount - elect_nodes.size();
+        }
+    } else if (members->size() < common::kEachShardMaxNodeCount) {
         if (members->size() < kFtsMinDoubleNodeCount) {
             join_count += members->size();
         } else {
@@ -1048,6 +1059,15 @@ int ElectTxItem::CheckWeedout(
     }
 
     uint32_t weed_out_count = statistic_item.tx_count_size() * kFtsWeedoutDividRate / 100; // 10% of the old committee will be eliminated
+    const uint32_t test_replace = common::GlobalInfo::Instance()->test_replace_count();
+    if (test_replace > 0) {
+        // Test switch: replace a fixed number of old members, never more than a third of the committee.
+        weed_out_count = (std::min)(test_replace, (uint32_t)statistic_item.tx_count_size() / 3);
+        if (weed_out_count == 0 && statistic_item.tx_count_size() > 1) {
+            weed_out_count = 1;
+        }
+    }
+
     uint32_t direct_weed_out_count = weed_out_count / 2;
 
     // Calculate maximum transaction volume Sort by transaction volume in descending order

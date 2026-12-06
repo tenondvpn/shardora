@@ -1335,10 +1335,17 @@ Status BlockAcceptor::addTxsToPool(
                 break;            
             }
 
-            if (bls_mgr_->CheckBlsConsensusInfo(elect_statistic.elect_block()) != bls::kBlsSuccess) {
-                SHARDORA_DEBUG("check bls consensus info failed!");
-                create_success = false;
-                break;
+            {
+                // The leader must name the latest stored election block of that shard.
+                auto expect = elect_info_->LatestElectBlockHeight(
+                    elect_statistic.elect_block().shard_network_id());
+                if (expect > 0 &&
+                        elect_statistic.elect_block().prev_members().prev_elect_height() != expect) {
+                    SHARDORA_DEBUG("elect block prev elect height mismatch: %lu, %lu",
+                        elect_statistic.elect_block().prev_members().prev_elect_height(), expect);
+                    create_success = false;
+                    break;
+                }
             }
 
             tx_ptr = std::make_shared<consensus::ElectTxItem>(

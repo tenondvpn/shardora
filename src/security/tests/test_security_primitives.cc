@@ -128,17 +128,51 @@ TEST(TestSecurityPrimitives, GmSslSignVerifyAndAddress) {
 
 TEST(TestSecurityPrimitives, OqsSignVerifyAndSetPrivateKeyOverload) {
     Oqs oqs_a;
-    ASSERT_EQ(oqs_a.SetPrivateKey(common::Random::RandomString(32)), kSecuritySuccess);
+    ASSERT_NE(oqs_a.SetPrivateKey(common::Random::RandomString(32)), kSecuritySuccess);  // wrong size
+    std::string blob;
+    ASSERT_EQ(oqs_a.GenerateKeyPair(&blob), kSecuritySuccess);
+    ASSERT_EQ(blob.size(), Oqs::kPrikeyBlobSize);
     const std::string msg = "oqs-msg";
     std::string sig;
     ASSERT_EQ(oqs_a.Sign(msg, &sig), kSecuritySuccess);
-    ASSERT_FALSE(sig.empty());
+    ASSERT_EQ(sig.size(), Oqs::kSignatureSize);
     ASSERT_EQ(oqs_a.Verify(msg, oqs_a.GetPublicKey(), sig), kSecuritySuccess);
+    ASSERT_NE(oqs_a.Verify("other", oqs_a.GetPublicKey(), sig), kSecuritySuccess);
+    ASSERT_NE(oqs_a.Verify(msg, oqs_a.GetPublicKey(), sig.substr(1)), kSecuritySuccess);
     ASSERT_EQ(oqs_a.GetAddress().size(), 20u);
+    ASSERT_EQ(oqs_a.GetAddress(oqs_a.GetPublicKey()), oqs_a.GetAddress());
 
+    // The identity is reproducible from the stored key: same address, same public key.
     Oqs oqs_b;
-    ASSERT_EQ(oqs_b.SetPrivateKey(std::string(oqs_a.GetPrikey().first, oqs_a.GetPrikey().second), oqs_a.GetPublicKey()), kSecuritySuccess);
+    ASSERT_EQ(oqs_b.SetPrivateKey(blob), kSecuritySuccess);
+    ASSERT_EQ(oqs_b.GetAddress(), oqs_a.GetAddress());
+    ASSERT_EQ(oqs_b.GetPublicKey(), oqs_a.GetPublicKey());
     ASSERT_EQ(oqs_b.Verify(msg, oqs_b.GetPublicKey(), sig), kSecuritySuccess);
+    std::string sig_b;
+    ASSERT_EQ(oqs_b.Sign(msg, &sig_b), kSecuritySuccess);
+    ASSERT_EQ(oqs_a.Verify(msg, oqs_a.GetPublicKey(), sig_b), kSecuritySuccess);
+
+    // (secret key, public key) overload.
+    Oqs oqs_c;
+    ASSERT_EQ(oqs_c.SetPrivateKey(blob.substr(0, Oqs::kSecretKeySize), blob.substr(Oqs::kSecretKeySize)),
+        kSecuritySuccess);
+    ASSERT_EQ(oqs_c.GetAddress(), oqs_a.GetAddress());
+    ASSERT_NE(oqs_c.SetPrivateKey(std::string("short"), blob.substr(Oqs::kSecretKeySize)), kSecuritySuccess);
+
+    // Signing without a key fails instead of crashing.
+    Oqs empty;
+    ASSERT_NE(empty.Sign(msg, &sig), kSecuritySuccess);
+
+    // Local secrets are protected with the node's own key.
+    const std::string secret = "local-secret-material";
+    std::string enc, dec;
+    ASSERT_EQ(oqs_a.Encrypt(secret, oqs_a.GetPrikey(), &enc), kSecuritySuccess);
+    ASSERT_EQ(oqs_a.Decrypt(enc, oqs_a.GetPrikey(), &dec), kSecuritySuccess);
+    ASSERT_EQ(dec.substr(0, secret.size()), secret);
+    ASSERT_TRUE(oqs_a.IsValidPublicKey(oqs_a.GetPublicKey()));
+    ASSERT_FALSE(oqs_a.IsValidPublicKey("short"));
+    std::string ecdh;
+    ASSERT_NE(oqs_a.GetEcdhKey(oqs_a.GetPublicKey(), &ecdh), kSecuritySuccess);
 }
 
 TEST(TestSecurityPrimitives, KeyObjectsCopyAndAssignmentPaths) {
@@ -322,12 +356,12 @@ TEST(TestSecurityPrimitives, UnreachableGmSslAndOqsStubsThrowLogicError) {
     EXPECT_THROW((void)gmssl.IsValidPublicKey("pk"), std::logic_error);
     EXPECT_THROW((void)gmssl.UnicastAddress("addr"), std::logic_error);
     EXPECT_THROW((void)gmssl.GetEcdhKey("pk", nullptr), std::logic_error);
-    EXPECT_THROW((void)oqs.Encrypt("m", std::make_pair("", 0u), nullptr), std::logic_error);
-    EXPECT_THROW((void)oqs.Decrypt("m", std::make_pair("", 0u), nullptr), std::logic_error);
-    EXPECT_THROW((void)oqs.IsValidPublicKey("pk"), std::logic_error);
+    EXPECT_NE(oqs.Encrypt("m", std::make_pair("", 0u), nullptr), kSecuritySuccess);
+    EXPECT_NE(oqs.Decrypt("m", std::make_pair("", 0u), nullptr), kSecuritySuccess);
+    EXPECT_FALSE(oqs.IsValidPublicKey("pk"));
     EXPECT_THROW((void)oqs.UnicastAddress("addr"), std::logic_error);
-    EXPECT_THROW((void)oqs.GetEcdhKey("pk", nullptr), std::logic_error);
-    EXPECT_THROW((void)oqs.SetPrivateKey("x", 1u), std::logic_error);
+    EXPECT_NE(oqs.GetEcdhKey("pk", nullptr), kSecuritySuccess);
+    EXPECT_NE(oqs.SetPrivateKey("x", 1u), kSecuritySuccess);
     EXPECT_THROW((void)gmssl.SetPrivateKey("x", 1u), std::logic_error);
 }
 

@@ -148,7 +148,13 @@ Status BlockWrapper::Wrap(
                 if (elect_statistic.ParseFromString(tx_info->value())) {
                     auto* elect_block = elect_statistic.mutable_elect_block();
                     elect_block->set_shard_network_id(elect_statistic.sharding_id());
-                    bls_mgr_->AddBlsConsensusInfo(*elect_block);
+                    // PQC only: no BLS consensus info. The one thing the old step provided that is
+                    // still needed is the elect height of the members that are being replaced.
+                    auto prev_height = elect_info_->LatestElectBlockHeight(elect_statistic.sharding_id());
+                    if (prev_height > 0) {
+                        elect_block->mutable_prev_members()->set_prev_elect_height(prev_height);
+                    }
+
                     tx_info->set_value(SerializeDeterministic(elect_statistic));
                     // Update size estimate after elect block inflation.
                     current_size += tx_info->ByteSizeLong() - tx_size;

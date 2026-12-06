@@ -151,6 +151,12 @@ public:
         return for_explorer_;
     }
 
+    // Test switch: when > 0 every election replaces exactly this many old members with new
+    // candidates (membership size unchanged). 0 keeps the normal weed-out / join rates.
+    uint32_t test_replace_count() const {
+        return test_replace_count_;
+    }
+
     uint32_t each_shard_max_members() {
         return each_shard_max_members_;
     }
@@ -302,6 +308,7 @@ private:
     std::string ck_user_ = "default";
     std::string ck_pass_ = "";
     uint32_t each_shard_max_members_ = 1024u;
+    uint32_t test_replace_count_ = 0u;
     uint32_t sharding_min_nodes_count_ = 2u;
     int32_t join_root_ = common::kJoinRoot;
     uint8_t now_valid_thread_index_ = 0;

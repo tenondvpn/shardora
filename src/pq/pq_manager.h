@@ -7,7 +7,6 @@
 
 #include "pq/pq_backend.h"
 #include "pq/pq_crypto.h"
-#include "pq/pq_switch.h"
 #include "pq/slot_table.h"
 
 namespace shardora {
@@ -61,6 +60,7 @@ public:
         uint32_t ratio_permille);
 
     // This node's own key: generated once per slot epoch it takes part in.
+    void UseAccountKey();
     bool EnsureLocalKey(uint64_t slot_epoch, Bytes* public_key);
 
     std::shared_ptr<PqCrypto> crypto() const { return crypto_; }

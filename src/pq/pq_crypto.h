@@ -1,5 +1,6 @@
 #pragma once
 
+#include <functional>
 #include <map>
 #include <memory>
 #include <mutex>
@@ -7,7 +8,6 @@
 #include <vector>
 
 #include "pq/pq_backend.h"
-#include "pq/pq_switch.h"
 #include "pq/slot_table.h"
 
 namespace shardora {
@@ -41,6 +41,27 @@ public:
         return local_position_ != kNoPosition && !local_secret_.empty();
     }
 
+    // Called when no table exists yet (genesis members are loaded from the DB, not announced by an
+    // election block). The callback builds the table for `elect_height`.
+    void SetEnsureCallback(std::function<bool(uint64_t)> cb) {
+        std::lock_guard<std::mutex> g(mu_);
+        ensure_cb_ = std::move(cb);
+    }
+
+    bool EnsureTable(uint64_t elect_height) {
+        std::function<bool(uint64_t)> cb;
+        {
+            std::lock_guard<std::mutex> g(mu_);
+            if (table_.size() > 0) {
+                return true;
+            }
+
+            cb = ensure_cb_;
+        }
+
+        return cb ? cb(elect_height) : false;
+    }
+
     // Replaces the table in force. Rejects tables that go back in epoch.
     bool SetSlotTable(const SlotTable& table);
     bool GetSlotTable(SlotTable* out) const;
@@ -63,6 +84,10 @@ public:
     // after the election block that creates it), and when the QC is below quorum.
     bool VerifyQc(uint64_t slot_epoch, const Bytes& msg_hash, const PqAggregate& agg, uint32_t* signers);
 
+    // Verifies against an explicit key list (QCs of another shard, whose slot table this node
+    // does not hold). Same quorum rule as VerifyQc.
+    bool VerifyQcWithKeys(const std::vector<Bytes>& pks, const Bytes& msg_hash, const PqAggregate& agg);
+
     // Drops vote collections older than `view`.
     void PruneBefore(uint64_t view);
 
@@ -71,6 +96,7 @@ public:
     static std::string MakeSignXPlaceholder(const Bytes& suite, const PqAggregate& agg);
 
 private:
+    std::function<bool(uint64_t)> ensure_cb_;
     static const uint32_t kNoPosition = 0xFFFFFFFFu;
 
     struct Collection {

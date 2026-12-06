@@ -1,3 +1,5 @@
+> **注意：本文是方案调研的历史记录。当前实现见 `PQC_ARCHITECTURE.md`（PQC-only，无开关、无 BLS）。第 29 节描述的开关式流程已不再适用。**
+
 # 基于标准 LWE/SIS 的抗量子 VSS-DKG 与 t-of-n 阈值签名：设计方案（v2）
 
 状态：设计稿，待密码学评审。参数未经 lattice-estimator 校验，文中数值均为量级估算。

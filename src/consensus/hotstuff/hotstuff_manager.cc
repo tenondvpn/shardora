@@ -201,9 +201,16 @@ Status HotstuffManager::VerifyViewBlockWithCommitQC(const view_block::protobuf::
     // }
 
     // A post-quantum QC is not a pairing signature; it is checked by Crypto::VerifyQC.
-    if (vblock.qc().has_pq_suite() && !vblock.qc().pq_suite().empty()) {
+    {
         auto hf_pq = hotstuff(vblock.qc().pool_index());
-        return hf_pq->crypto()->VerifyQC(vblock.qc().network_id(), vblock.qc());
+        auto st = hf_pq->crypto()->VerifyQC(vblock.qc().network_id(), vblock.qc());
+        if (st != Status::kSuccess) {
+            SHARDORA_ERROR("qc verify failed, s: %d, view: %lu, %u_%u_%lu, elect height: %lu",
+                (int32_t)st, vblock.qc().view(), vblock.qc().network_id(),
+                vblock.qc().pool_index(), vblock.block_info().height(), vblock.qc().elect_height());
+        }
+
+        return st;
     }
 
     libff::alt_bn128_G1 sign = libff::alt_bn128_G1::zero();

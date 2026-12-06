@@ -38,12 +38,15 @@ TimeBlockManager::~TimeBlockManager() {}
 
 void TimeBlockManager::CreateTimeBlockTx() {
     if (create_tm_tx_cb_ == nullptr) {
+        SHARDORA_WARN("create timeblock tx skipped: callback not set");
         return;
     }
 
     if (common::GlobalInfo::Instance()->network_id() != network::kRootCongressNetworkId &&
             common::GlobalInfo::Instance()->network_id() !=
             (network::kRootCongressNetworkId + network::kConsensusWaitingShardOffset)) {
+        SHARDORA_WARN("create timeblock tx skipped: local network %u",
+            common::GlobalInfo::Instance()->network_id());
         return;
     }
 
@@ -75,6 +78,13 @@ bool TimeBlockManager::HasTimeblockTx(
     }
     
     auto tmblock_tx_ptr = LoadTimeblockTx();
+    if (tmblock_tx_ptr == nullptr && latest_time_block_height_ != common::kInvalidUint64) {
+        // The genesis time block is handled while the node is still starting, before the tx
+        // factory is usable, so the tx may not exist yet; create it on first demand.
+        CreateTimeBlockTx();
+        tmblock_tx_ptr = LoadTimeblockTx();
+    }
+
     if (tmblock_tx_ptr != nullptr) {
         auto now_tm_us = common::TimeUtils::TimestampUs();
         // if (tmblock_tx_ptr->prev_consensus_tm_us + 3000000lu > now_tm_us) {

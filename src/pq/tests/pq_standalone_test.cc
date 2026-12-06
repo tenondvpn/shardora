@@ -5,9 +5,8 @@
 #include <cstdlib>
 #include <set>
 
-#include "pq/falcon_pack_backend.h"
+#include "pq/mldsa_backend.h"
 #include "pq/pq_crypto.h"
-#include "pq/pq_switch.h"
 #include "pq/slot_table.h"
 
 using namespace shardora::pq;
@@ -24,20 +23,6 @@ static int g_fail = 0;
 
 static std::string Hash32(char c) {
     return std::string(32, c);
-}
-
-static void TestSwitch() {
-    auto* sw = PqSwitch::Instance();
-    CHECK(!sw->enabled());
-    CHECK(!sw->UseForElectHeight(0));
-    CHECK(!sw->UseForElectHeight(1000));
-    sw->Configure(true, 50);
-    CHECK(sw->enabled());
-    CHECK(!sw->UseForElectHeight(49));
-    CHECK(sw->UseForElectHeight(50));
-    CHECK(sw->UseForElectHeight(51));
-    sw->Configure(false, 0);
-    CHECK(!sw->UseForElectHeight(51));
 }
 
 static SlotTable MakeTable(uint32_t n, uint64_t epoch) {
@@ -134,7 +119,7 @@ static void TestSlotTable() {
     CHECK(e1 != nullptr && e2 != nullptr);
     CHECK((*e1)[r1[0]].public_key == "pk-genesis-" + std::to_string(r1[0]));
     CHECK((*e2)[r1[0]].public_key == "pk-epoch2-0");
-    CHECK(t.SlotsAtEpoch(0) == nullptr);
+    CHECK(t.SlotsAtEpoch(0) == e1);  // pre-genesis QCs use the genesis table
     CHECK(t.SlotsAtEpoch(99) == e2);
 
     // Position lookup follows the owner through a rotation.
@@ -170,7 +155,7 @@ static void TestSlotTable() {
 }
 
 static void TestFalcon() {
-    auto be = FalconPackBackend::Create();
+    auto be = MlDsaBackend::Create();
     if (be == nullptr) {
         std::printf("falcon backend not compiled in, skipping\n");
         return;
@@ -254,7 +239,7 @@ static void TestFalcon() {
 
 
 static void TestPqCrypto() {
-    auto be = FalconPackBackend::Create();
+    auto be = MlDsaBackend::Create();
     if (be == nullptr) {
         std::printf("falcon backend not compiled in, skipping PqCrypto\n");
         return;
@@ -351,8 +336,7 @@ static void TestPqCrypto() {
 }
 
 int main() {
-    TestSwitch();
-    TestSlotTable();
+        TestSlotTable();
     TestFalcon();
     TestPqCrypto();
     std::printf(g_fail == 0 ? "ALL PASSED\n" : "%d FAILED\n", g_fail);

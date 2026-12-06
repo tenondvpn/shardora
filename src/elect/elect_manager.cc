@@ -193,16 +193,6 @@ bool ElectManager::ProcessPrevElectMembers(
     auto& in = prev_elect_block.in();
 //     std::cout << "in member count: " << in.size() << std::endl;
     auto shard_members_ptr = std::make_shared<common::Members>();
-    auto& prev_members_bls = elect_block.prev_members().bls_pubkey();
-    if (prev_members_bls.size() != in.size()) {
-        ELECT_ERROR("prev_members_bls.size(): %d, in.size(): %d, height: %lu",
-            prev_members_bls.size(),
-            in.size(),
-            elect_block.prev_members().prev_elect_height());
-        //assert(false);
-        return false;
-    }
-
     uint32_t expect_leader_count = (int32_t)pow(
         2.0,
         (double)((int32_t)log2(double(in.size() / 3))));
@@ -231,50 +221,14 @@ bool ElectManager::ProcessPrevElectMembers(
 
     std::vector<std::string> pk_vec;
     UpdatePrevElectMembers(shard_members_ptr, elect_block, elected, &pk_vec);
-    auto common_pk = BLSPublicKey(std::make_shared<std::vector<std::string>>(pk_vec));
-    for (auto iter = shard_members_ptr->begin(); iter != shard_members_ptr->end(); ++iter) {
-        auto val = libBLS::ThresholdUtils::fieldElementToString(common_pk.getPublicKey()->X.c0);
-        auto pval = libBLS::ThresholdUtils::fieldElementToString((*iter)->bls_publick_key.X.c0);
-        ELECT_WARN("DDDDDDDDDD now height: %lu, now elect height: %lu, "
-            "elect height: %lu, network: %d,"
-            "leader: %s, pool_index_mod_num: %d, valid pk: %s, pval: %s, ecdsa pk: %s",
-            height,
-            elect_block.elect_height(),
-            elect_block.prev_members().prev_elect_height(),
-            prev_elect_block.shard_network_id(),
-            common::Encode::HexEncode((*iter)->id).c_str(),
-            static_cast<int>((*iter)->pool_index_mod_num),
-            val.c_str(),
-            pval.c_str(),
-            common::Encode::HexEncode((*iter)->pubkey).c_str());
-    }
-
-    if (*elected) {
-        for (auto iter = shard_members_ptr->begin();
-                iter != shard_members_ptr->end(); ++iter) {
-            if ((*iter)->id != security_->GetAddress()) {
-                security_->GetEcdhKey(
-                    (*iter)->pubkey,
-                    &(*iter)->backup_ecdh_key);
-            }
-        }
-
-        for (auto iter = shard_members_ptr->begin();
-                iter != shard_members_ptr->end(); ++iter) {
-            if ((*iter)->id != security_->GetAddress()) {
-                security_->GetEcdhKey(
-                    (*iter)->pubkey,
-                    &(*iter)->leader_ecdh_key);
-            }
-        }
-    }
-
+    // PQC only: there is no BLS group key; the member public keys are the account keys.
+    auto common_pk_zero = libff::alt_bn128_G2::zero();
     StoreMembers(prev_elect_block.shard_network_id(), shard_members_ptr);
     height_with_block_->AddNewHeightBlock(
         elect_block.prev_members().prev_elect_height(),
         prev_elect_block.shard_network_id(),
         shard_members_ptr,
-        *common_pk.getPublicKey());
+        common_pk_zero);
     if (elect_net_heights_map_[prev_elect_block.shard_network_id()] == common::kInvalidUint64 ||
             elect_block.prev_members().prev_elect_height() >
             elect_net_heights_map_[prev_elect_block.shard_network_id()]) {
@@ -336,74 +290,20 @@ void ElectManager::UpdatePrevElectMembers(
         bool* elected,
         std::vector<std::string>* pkey_str_vect) {
 //     std::cout << "DDDDDDDDDDDD " << members->size() << ":" << (uint32_t)elect_block.prev_members().bls_pubkey_size() << std::endl;
-    if (members->size() != (uint32_t)elect_block.prev_members().bls_pubkey_size()) {
-        return;
-    }
-
-    auto t = common::GetSignerCount(members->size());
-    int32_t i = 0;
-    for (auto iter = members->begin(); iter != members->end(); ++iter, ++i) {
+    for (auto iter = members->begin(); iter != members->end(); ++iter) {
         if ((*iter)->id == security_->GetAddress()) {
             *elected = true;
         }
+    }
+}
 
-        if (elect_block.prev_members().bls_pubkey(i).x_c0().empty()) {
-            (*iter)->bls_publick_key = libff::alt_bn128_G2::zero();
-            ELECT_DEBUG("get invalid bls public key index: %d, id: %s, elect height: %lu",
-                i, common::Encode::HexEncode((*iter)->id).c_str(), elect_block.prev_members().prev_elect_height());
-            continue;
-        }
-
-        std::vector<std::string> pkey_str = {
-            elect_block.prev_members().bls_pubkey(i).x_c0(),
-            elect_block.prev_members().bls_pubkey(i).x_c1(),
-            elect_block.prev_members().bls_pubkey(i).y_c0(),
-            elect_block.prev_members().bls_pubkey(i).y_c1()
-        };
-
-        BLS_DEBUG("id: %s, elected: %d, pk: %s,%s,%s,%s",
-            common::Encode::HexEncode((*iter)->id).c_str(),
-            *elected,
-            elect_block.prev_members().bls_pubkey(i).x_c0().c_str(),
-            elect_block.prev_members().bls_pubkey(i).x_c1().c_str(),
-            elect_block.prev_members().bls_pubkey(i).y_c0().c_str(),
-            elect_block.prev_members().bls_pubkey(i).y_c1().c_str());
-//         std::cout << "set bls public key: " << i << ", " << elect_block.prev_members().bls_pubkey(i).x_c0()
-//             << ", " << elect_block.prev_members().bls_pubkey(i).x_c1()
-//             << ", " << elect_block.prev_members().bls_pubkey(i).y_c0()
-//             << ", " << elect_block.prev_members().bls_pubkey(i).y_c1()
-//             << std::endl;
-        BLSPublicKey pkey(std::make_shared<std::vector<std::string>>(pkey_str));
-        (*iter)->bls_publick_key = *pkey.getPublicKey();
+uint64_t ElectManager::LatestElectBlockHeight(uint32_t network_id) {
+    elect::protobuf::ElectBlock eb;
+    if (prefix_db_ == nullptr || !prefix_db_->GetLatestElectBlock(network_id, &eb)) {
+        return 0;
     }
 
-    *pkey_str_vect = std::vector<std::string>{
-            elect_block.prev_members().common_pubkey().x_c0(),
-            elect_block.prev_members().common_pubkey().x_c1(),
-            elect_block.prev_members().common_pubkey().y_c0(),
-            elect_block.prev_members().common_pubkey().y_c1()
-    };
-
-//     std::cout << "set common public key: " << i << ", " << elect_block.prev_members().common_pubkey().x_c0()
-//         << ", " << elect_block.prev_members().common_pubkey().x_c1()
-//         << ", " << elect_block.prev_members().common_pubkey().y_c0()
-//         << ", " << elect_block.prev_members().common_pubkey().y_c1()
-//         << std::endl;
-
-    auto common_pk = BLSPublicKey(std::make_shared<std::vector<std::string>>(*pkey_str_vect));
-    if (*elected) {
-        bls_mgr_->SetUsedElectionBlock(
-            elect_block.prev_members().prev_elect_height(),
-            elect_block.shard_network_id(),
-            members->size(),
-            *common_pk.getPublicKey());
-        ELECT_DEBUG("elect height: %lu, use common public key: %s, %s, %s, %s",
-            elect_block.prev_members().prev_elect_height(),
-            elect_block.prev_members().common_pubkey().x_c0().c_str(),
-            elect_block.prev_members().common_pubkey().x_c1().c_str(),
-            elect_block.prev_members().common_pubkey().y_c0().c_str(),
-            elect_block.prev_members().common_pubkey().y_c1().c_str());
-    }
+    return eb.elect_height();
 }
 
 uint64_t ElectManager::latest_height(uint32_t network_id) {
