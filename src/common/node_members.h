@@ -37,6 +37,7 @@ struct BftMember {
     libff::alt_bn128_G2 bls_publick_key;
     bool valid_leader{ true };
     std::string peer_ecdh_key;
+    std::string pq_pubkey;
 };
 
 typedef std::shared_ptr<BftMember> BftMemberPtr;

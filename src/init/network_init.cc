@@ -1573,8 +1573,13 @@ void NetworkInit::InitPostQuantum() {
     }
 
     auto pq_crypto = std::make_shared<pq::PqCrypto>(backend);
+    uint32_t pq_shard_id = common::GlobalInfo::Instance()->network_id();
+    if (pq_shard_id >= network::kConsensusWaitingShardBeginNetworkId &&
+            pq_shard_id < network::kConsensusWaitingShardEndNetworkId) {
+        pq_shard_id -= network::kConsensusWaitingShardOffset;
+    }
     pq_mgr_ = std::make_shared<pq::PqManager>(
-        backend, pq_crypto, prefix_db_, security_, common::GlobalInfo::Instance()->network_id());
+        backend, pq_crypto, prefix_db_, security_, pq_shard_id);
     if (common::GlobalInfo::Instance()->use_falcon_labrador()) {
         // Load persisted Falcon slot key (from genesis DB or previous run) before generating a new one.
         pq_mgr_->Load();
@@ -1625,8 +1630,12 @@ void NetworkInit::PqOnElection(
         uint32_t sharding_id,
         uint64_t elect_height,
         const common::MembersPtr& members) {
-    if (pq_mgr_ == nullptr || members == nullptr ||
-            sharding_id != common::GlobalInfo::Instance()->network_id()) {
+    uint32_t local_net = common::GlobalInfo::Instance()->network_id();
+    uint32_t target_net = (local_net >= network::kConsensusWaitingShardBeginNetworkId &&
+            local_net < network::kConsensusWaitingShardEndNetworkId)
+        ? (local_net - network::kConsensusWaitingShardOffset)
+        : local_net;
+    if (pq_mgr_ == nullptr || members == nullptr || sharding_id != target_net) {
         return;
     }
 
@@ -1636,11 +1645,15 @@ void NetworkInit::PqOnElection(
     for (const auto& m : *members) {
         member_ids.push_back(m->id);
         if (use_falcon) {
-            bls::protobuf::JoinElectInfo join_info;
-            if (prefix_db_->GetNodeVerificationVector(m->id, &join_info) &&
-                    join_info.has_pq_public_key() &&
-                    join_info.pq_public_key().size() == pq::kFalcon512PublicKeySize) {
-                keys.emplace_back(m->id, join_info.pq_public_key());
+            if (m->pq_pubkey.size() == pq::kFalcon512PublicKeySize) {
+                keys.emplace_back(m->id, m->pq_pubkey);
+            } else {
+                bls::protobuf::JoinElectInfo join_info;
+                if (prefix_db_->GetNodeVerificationVector(m->id, &join_info) &&
+                        join_info.has_pq_public_key() &&
+                        join_info.pq_public_key().size() == pq::kFalcon512PublicKeySize) {
+                    keys.emplace_back(m->id, join_info.pq_public_key());
+                }
             }
         } else {
             keys.emplace_back(m->id, m->pubkey);
@@ -1811,20 +1824,33 @@ void NetworkInit::SendJoinElectTransaction() {
         return;
     }
 
+    const bool is_waiting_shard =
+        (common::GlobalInfo::Instance()->network_id() >= network::kConsensusWaitingShardBeginNetworkId &&
+         common::GlobalInfo::Instance()->network_id() < network::kConsensusWaitingShardEndNetworkId);
     auto local_node_account_info = prefix_db_->GetAddressInfo(security_->GetAddress());
     if (local_node_account_info == nullptr) {
         SHARDORA_DEBUG("failed get address info: %s",
             common::Encode::HexEncode(security_->GetAddress()).c_str());
+        if (is_waiting_shard) {
+            join_elect_tick_.CutOff(
+                10000000lu,
+                std::bind(&NetworkInit::SendJoinElectTransaction, this));
+        }
         return;
+    }
+
+    if (is_waiting_shard) {
+        auto uni_dht = network::UniversalManager::Instance()->GetUniversal(network::kUniversalNetworkId);
+        if (uni_dht == nullptr || uni_dht->readonly_hash_sort_dht()->empty()) {
+            SHARDORA_DEBUG("universal dht empty, deferring join_elect tx");
+            join_elect_tick_.CutOff(
+                5000000lu,
+                std::bind(&NetworkInit::SendJoinElectTransaction, this));
+            return;
+        }
     }
     
     if (des_sharding_id_ == common::kInvalidUint32) {
-        if (local_node_account_info == nullptr) {
-            SHARDORA_DEBUG("failed get address info: %s",
-                common::Encode::HexEncode(security_->GetAddress()).c_str());
-            return;
-        }
-
         des_sharding_id_ = local_node_account_info->sharding_id();
     }
 
@@ -1840,7 +1866,7 @@ void NetworkInit::SendJoinElectTransaction() {
     new_tx->set_nonce(msg_ptr->address_info->nonce() + 1);
     new_tx->set_pubkey(security_->GetPublicKeyUnCompressed());
     new_tx->set_step(pools::protobuf::kJoinElect);
-    new_tx->set_gas_limit(consensus::kBlockMaxGasLimit);
+    new_tx->set_gas_limit(consensus::kJoinElectGas + 10000000lu);
     new_tx->set_gas_price(1);
     new_tx->set_key(protos::kJoinElectVerifyG2);
     bls::protobuf::JoinElectInfo join_info;
@@ -1937,6 +1963,11 @@ void NetworkInit::SendJoinElectTransaction() {
         common::Encode::HexEncode(tx_hash).c_str(),
         common::Encode::HexEncode(new_tx->pubkey()).c_str(),
         common::Encode::HexEncode(new_tx->sign()).c_str());
+    if (is_waiting_shard) {
+        join_elect_tick_.CutOff(
+            20000000lu,
+            std::bind(&NetworkInit::SendJoinElectTransaction, this));
+    }
 }
 
 void NetworkInit::SendRedeemStakeTransaction() {

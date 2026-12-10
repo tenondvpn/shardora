@@ -3,6 +3,7 @@
 #include "common/fts_tree.h"
 #include "consensus/hotstuff/view_block_chain.h"
 #include "elect_tx_item.h"
+#include "pq/pq_backend.h"
 #include "protos/get_proto_hash.h"
 #include <bls/bls_utils.h>
 #include <google/protobuf/util/json_util.h>
@@ -439,11 +440,18 @@ void ElectTxItem::JoinNewNodes2ElectNodes(
     uint32_t join_count = 0;
     const uint32_t test_replace = common::GlobalInfo::Instance()->test_replace_count();
     if (test_replace > 0) {
-        // Test switch: add back exactly as many nodes as were weeded out.
-        join_count = (std::min)(test_replace, (uint32_t)members->size() / 3);
-        if (join_count == 0 && members->size() > 1) {
-            join_count = 1;
+        // Test switch: keep committee size fixed by only filling slots freed by CheckWeedout.
+        uint32_t null_slots = 0;
+        for (const auto& n : elect_nodes) {
+            if (n == nullptr) {
+                ++null_slots;
+            }
         }
+        uint32_t target_join = (std::min)(test_replace, (uint32_t)members->size() / 3);
+        if (target_join == 0 && members->size() > 1) {
+            target_join = 1;
+        }
+        join_count = (target_join > null_slots) ? (target_join - null_slots) : 0;
 
         if (join_count + elect_nodes.size() > common::kEachShardMaxNodeCount) {
             join_count = common::kEachShardMaxNodeCount - elect_nodes.size();
@@ -984,6 +992,19 @@ int ElectTxItem::CreateNewElect(
         uint64_t gas_for_root,
         block::protobuf::BlockTx &block_tx) {
     auto& elect_block = *elect_block_;
+    const bool use_falcon = common::GlobalInfo::Instance()->use_falcon_labrador();
+    auto attach_pq_pk = [&](elect::protobuf::member* in_member, const std::string& addr) {
+        if (!use_falcon || prefix_db_ == nullptr) {
+            return;
+        }
+        bls::protobuf::JoinElectInfo join_info;
+        if (prefix_db_->GetNodeVerificationVector(addr, &join_info) &&
+                join_info.has_pq_public_key() &&
+                join_info.pq_public_key().size() == pq::kFalcon512PublicKeySize) {
+            in_member->set_pq_public_key(join_info.pq_public_key());
+        }
+    };
+
     for (uint32_t i = 0; i < elect_nodes.size(); ++i) {
         if (elect_nodes[i] == nullptr) {
             if (i >= elect_members_->size()) {
@@ -994,6 +1015,7 @@ int ElectTxItem::CreateNewElect(
             in->set_pubkey((*elect_members_)[i]->pubkey);
             in->set_pool_idx_mod_num(-1);
             in->set_mining_amount(0);
+            attach_pq_pk(in, (*elect_members_)[i]->id);
             SHARDORA_DEBUG("elect_nodes[i] == nullptr: %s, i: %d, id: %s, member size: %d, "
                 "pool_idx_mod_num: %d, mining_amount: %lu",
                 common::Encode::HexEncode((*elect_members_)[i]->pubkey).c_str(), 
@@ -1008,11 +1030,13 @@ int ElectTxItem::CreateNewElect(
             in->set_pool_idx_mod_num(elect_nodes[i]->leader_mod_index);
             in->set_mining_amount(elect_nodes[i]->mining_token);
             in->set_fts_value(elect_nodes[i]->fts_value);
-            SHARDORA_DEBUG("elect_nodes[i] == nullptr: %s, i: %d, id: %s, member size: %d, "
+            auto member_id = sec_ptr_->GetAddressWithPublicKey(elect_nodes[i]->pubkey);
+            attach_pq_pk(in, member_id);
+            SHARDORA_DEBUG("elect_nodes[i] != nullptr: %s, i: %d, id: %s, member size: %d, "
                 "pool_idx_mod_num: %d, mining_amount: %lu",
-                common::Encode::HexEncode((*elect_members_)[i]->pubkey).c_str(), 
+                common::Encode::HexEncode(elect_nodes[i]->pubkey).c_str(), 
                 i,
-                common::Encode::HexEncode((*elect_members_)[i]->id).c_str(),
+                common::Encode::HexEncode(member_id).c_str(),
                 elect_members_->size(),
                 elect_nodes[i]->leader_mod_index,
                 elect_nodes[i]->mining_token);

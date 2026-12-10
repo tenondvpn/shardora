@@ -548,6 +548,9 @@ int GenesisBlockInit::CreateElectBlock(
         auto in = ec_block.add_in();
         in->set_pubkey((*iter)->pubkey);
         in->set_pool_idx_mod_num(node_idx < expect_leader_count ? node_idx : -1);
+        if ((*iter)->pq_pubkey.size() == pq::kFalcon512PublicKeySize) {
+            in->set_pq_public_key((*iter)->pq_pubkey);
+        }
         SHARDORA_DEBUG("sharding: %d success add member: %s, %s", 
             shard_netid,
             common::Encode::HexEncode((*iter)->prikey).c_str(), 

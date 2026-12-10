@@ -210,12 +210,16 @@ bool ElectManager::ProcessPrevElectMembers(
             ++leader_count;
         }
 
-        shard_members_ptr->push_back(std::make_shared<common::BftMember>(
+        auto member = std::make_shared<common::BftMember>(
             prev_elect_block.shard_network_id(),
             id,
             in[i].pubkey(),
             i,
-            pool_idx_mod_num));
+            pool_idx_mod_num);
+        if (in[i].has_pq_public_key() && !in[i].pq_public_key().empty()) {
+            member->pq_pubkey = in[i].pq_public_key();
+        }
+        shard_members_ptr->push_back(member);
         now_elected_ids_.insert(id);
     }
 
@@ -259,12 +263,16 @@ void ElectManager::ProcessNewElectBlock(
     auto shard_members_ptr = std::make_shared<common::Members>();
     for (int32_t i = 0; i < in.size(); ++i) {
         auto id = security_->GetAddressWithPublicKey(in[i].pubkey());
-        shard_members_ptr->push_back(std::make_shared<common::BftMember>(
+        auto member = std::make_shared<common::BftMember>(
             elect_block.shard_network_id(),
             id,
             in[i].pubkey(),
             i,
-            in[i].pool_idx_mod_num()));
+            in[i].pool_idx_mod_num());
+        if (in[i].has_pq_public_key() && !in[i].pq_public_key().empty()) {
+            member->pq_pubkey = in[i].pq_public_key();
+        }
+        shard_members_ptr->push_back(member);
         if (id == security_->GetAddress()) {
             *elected = true;
         }

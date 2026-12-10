@@ -437,11 +437,13 @@ const ::google::protobuf::uint32 TableStruct::offsets[] GOOGLE_PROTOBUF_ATTRIBUT
   GOOGLE_PROTOBUF_GENERATED_MESSAGE_FIELD_OFFSET(::shardora::elect::protobuf::member, mining_amount_),
   GOOGLE_PROTOBUF_GENERATED_MESSAGE_FIELD_OFFSET(::shardora::elect::protobuf::member, fts_value_),
   GOOGLE_PROTOBUF_GENERATED_MESSAGE_FIELD_OFFSET(::shardora::elect::protobuf::member, consensus_gap_),
+  GOOGLE_PROTOBUF_GENERATED_MESSAGE_FIELD_OFFSET(::shardora::elect::protobuf::member, pq_public_key_),
   0,
-  4,
-  1,
+  5,
   2,
   3,
+  4,
+  1,
   GOOGLE_PROTOBUF_GENERATED_MESSAGE_FIELD_OFFSET(::shardora::elect::protobuf::ElectBlock, _has_bits_),
   GOOGLE_PROTOBUF_GENERATED_MESSAGE_FIELD_OFFSET(::shardora::elect::protobuf::ElectBlock, _internal_metadata_),
   ~0u,  // no _extensions_
@@ -560,16 +562,16 @@ static const ::google::protobuf::internal::MigrationSchema schemas[] GOOGLE_PROT
   { 32, 40, sizeof(::shardora::elect::protobuf::BlsPopProof)},
   { 43, 53, sizeof(::shardora::elect::protobuf::PrevMemberInfo)},
   { 58, 66, sizeof(::shardora::elect::protobuf::PrevMembers)},
-  { 69, 79, sizeof(::shardora::elect::protobuf::member)},
-  { 84, 95, sizeof(::shardora::elect::protobuf::ElectBlock)},
-  { 101, 109, sizeof(::shardora::elect::protobuf::WaitingNodesMessage)},
-  { 112, 121, sizeof(::shardora::elect::protobuf::WaitingNodeHeartbeat)},
-  { 125, 132, sizeof(::shardora::elect::protobuf::LeaderRotationMessage)},
-  { 134, 141, sizeof(::shardora::elect::protobuf::SyncNodeStokeItem)},
-  { 143, 150, sizeof(::shardora::elect::protobuf::SyncNodeStokeRequest)},
-  { 152, 159, sizeof(::shardora::elect::protobuf::SyncNodeStokeResItem)},
-  { 161, 168, sizeof(::shardora::elect::protobuf::SyncNodeStokeResponse)},
-  { 170, 185, sizeof(::shardora::elect::protobuf::ElectMessage)},
+  { 69, 80, sizeof(::shardora::elect::protobuf::member)},
+  { 86, 97, sizeof(::shardora::elect::protobuf::ElectBlock)},
+  { 103, 111, sizeof(::shardora::elect::protobuf::WaitingNodesMessage)},
+  { 114, 123, sizeof(::shardora::elect::protobuf::WaitingNodeHeartbeat)},
+  { 127, 134, sizeof(::shardora::elect::protobuf::LeaderRotationMessage)},
+  { 136, 143, sizeof(::shardora::elect::protobuf::SyncNodeStokeItem)},
+  { 145, 152, sizeof(::shardora::elect::protobuf::SyncNodeStokeRequest)},
+  { 154, 161, sizeof(::shardora::elect::protobuf::SyncNodeStokeResItem)},
+  { 163, 170, sizeof(::shardora::elect::protobuf::SyncNodeStokeResponse)},
+  { 172, 187, sizeof(::shardora::elect::protobuf::ElectMessage)},
 };
 
 static ::google::protobuf::Message const * const file_default_instances[] = {
@@ -625,47 +627,47 @@ void AddDescriptorsImpl() {
       "\'.shardora.elect.protobuf.PrevMemberInfo"
       "\022\031\n\021prev_elect_height\030\002 \001(\004\022<\n\rcommon_pu"
       "bkey\030\003 \001(\0132%.shardora.elect.protobuf.Bls"
-      "PublicKey\"s\n\006member\022\016\n\006pubkey\030\001 \001(\014\022\030\n\020p"
-      "ool_idx_mod_num\030\002 \001(\005\022\025\n\rmining_amount\030\003"
-      " \001(\004\022\021\n\tfts_value\030\004 \001(\004\022\025\n\rconsensus_gap"
-      "\030\005 \001(\004\"\323\001\n\nElectBlock\022+\n\002in\030\001 \003(\0132\037.shar"
-      "dora.elect.protobuf.member\022:\n\014prev_membe"
-      "rs\030\002 \001(\0132$.shardora.elect.protobuf.PrevM"
-      "embers\022\030\n\020shard_network_id\030\003 \001(\r\022\024\n\014elec"
-      "t_height\030\004 \001(\004\022\026\n\016all_gas_amount\030\005 \001(\004\022\024"
-      "\n\014gas_for_root\030\006 \001(\004\"Y\n\023WaitingNodesMess"
-      "age\022\024\n\014nodes_filter\030\001 \003(\004\022\030\n\020waiting_sha"
-      "rd_id\030\002 \001(\r\022\022\n\nstoke_hash\030\003 \001(\014\"i\n\024Waiti"
-      "ngNodeHeartbeat\022\021\n\tpublic_ip\030\001 \001(\014\022\023\n\013pu"
-      "blic_port\030\002 \001(\r\022\022\n\nnetwork_id\030\003 \001(\r\022\025\n\rt"
-      "imestamp_sec\030\004 \001(\004\"@\n\025LeaderRotationMess"
-      "age\022\021\n\tleader_id\030\001 \001(\014\022\024\n\014pool_mod_num\030\002"
-      " \001(\r\"9\n\021SyncNodeStokeItem\022\n\n\002id\030\001 \001(\014\022\030\n"
-      "\020synced_tm_height\030\002 \001(\004\"l\n\024SyncNodeStoke"
-      "Request\022=\n\tsync_item\030\001 \003(\0132*.shardora.el"
-      "ect.protobuf.SyncNodeStokeItem\022\025\n\rnow_tm"
-      "_height\030\002 \001(\004\"3\n\024SyncNodeStokeResItem\022\n\n"
-      "\002id\030\001 \001(\014\022\017\n\007balance\030\002 \001(\004\"l\n\025SyncNodeSt"
-      "okeResponse\022<\n\005items\030\001 \003(\0132-.shardora.el"
-      "ect.protobuf.SyncNodeStokeResItem\022\025\n\rnow"
-      "_tm_height\030\002 \001(\004\"\247\004\n\014ElectMessage\0228\n\013ele"
-      "ct_block\030\001 \001(\0132#.shardora.elect.protobuf"
-      ".ElectBlock\022=\n\020prev_elect_block\030\002 \001(\0132#."
-      "shardora.elect.protobuf.ElectBlock\022C\n\rwa"
-      "iting_nodes\030\003 \001(\0132,.shardora.elect.proto"
-      "buf.WaitingNodesMessage\022\024\n\014member_index\030"
-      "\004 \001(\005\022\017\n\007sign_ch\030\005 \001(\014\022\020\n\010sign_res\030\006 \001(\014"
-      "\022H\n\021waiting_heartbeat\030\007 \001(\0132-.shardora.e"
-      "lect.protobuf.WaitingNodeHeartbeat\022G\n\017le"
-      "ader_rotation\030\010 \001(\0132..shardora.elect.pro"
-      "tobuf.LeaderRotationMessage\022E\n\016sync_stok"
-      "e_req\030\t \001(\0132-.shardora.elect.protobuf.Sy"
-      "ncNodeStokeRequest\022F\n\016sync_stoke_res\030\n \001"
-      "(\0132..shardora.elect.protobuf.SyncNodeSto"
-      "keResponse"
+      "PublicKey\"\212\001\n\006member\022\016\n\006pubkey\030\001 \001(\014\022\030\n\020"
+      "pool_idx_mod_num\030\002 \001(\005\022\025\n\rmining_amount\030"
+      "\003 \001(\004\022\021\n\tfts_value\030\004 \001(\004\022\025\n\rconsensus_ga"
+      "p\030\005 \001(\004\022\025\n\rpq_public_key\030\006 \001(\014\"\323\001\n\nElect"
+      "Block\022+\n\002in\030\001 \003(\0132\037.shardora.elect.proto"
+      "buf.member\022:\n\014prev_members\030\002 \001(\0132$.shard"
+      "ora.elect.protobuf.PrevMembers\022\030\n\020shard_"
+      "network_id\030\003 \001(\r\022\024\n\014elect_height\030\004 \001(\004\022\026"
+      "\n\016all_gas_amount\030\005 \001(\004\022\024\n\014gas_for_root\030\006"
+      " \001(\004\"Y\n\023WaitingNodesMessage\022\024\n\014nodes_fil"
+      "ter\030\001 \003(\004\022\030\n\020waiting_shard_id\030\002 \001(\r\022\022\n\ns"
+      "toke_hash\030\003 \001(\014\"i\n\024WaitingNodeHeartbeat\022"
+      "\021\n\tpublic_ip\030\001 \001(\014\022\023\n\013public_port\030\002 \001(\r\022"
+      "\022\n\nnetwork_id\030\003 \001(\r\022\025\n\rtimestamp_sec\030\004 \001"
+      "(\004\"@\n\025LeaderRotationMessage\022\021\n\tleader_id"
+      "\030\001 \001(\014\022\024\n\014pool_mod_num\030\002 \001(\r\"9\n\021SyncNode"
+      "StokeItem\022\n\n\002id\030\001 \001(\014\022\030\n\020synced_tm_heigh"
+      "t\030\002 \001(\004\"l\n\024SyncNodeStokeRequest\022=\n\tsync_"
+      "item\030\001 \003(\0132*.shardora.elect.protobuf.Syn"
+      "cNodeStokeItem\022\025\n\rnow_tm_height\030\002 \001(\004\"3\n"
+      "\024SyncNodeStokeResItem\022\n\n\002id\030\001 \001(\014\022\017\n\007bal"
+      "ance\030\002 \001(\004\"l\n\025SyncNodeStokeResponse\022<\n\005i"
+      "tems\030\001 \003(\0132-.shardora.elect.protobuf.Syn"
+      "cNodeStokeResItem\022\025\n\rnow_tm_height\030\002 \001(\004"
+      "\"\247\004\n\014ElectMessage\0228\n\013elect_block\030\001 \001(\0132#"
+      ".shardora.elect.protobuf.ElectBlock\022=\n\020p"
+      "rev_elect_block\030\002 \001(\0132#.shardora.elect.p"
+      "rotobuf.ElectBlock\022C\n\rwaiting_nodes\030\003 \001("
+      "\0132,.shardora.elect.protobuf.WaitingNodes"
+      "Message\022\024\n\014member_index\030\004 \001(\005\022\017\n\007sign_ch"
+      "\030\005 \001(\014\022\020\n\010sign_res\030\006 \001(\014\022H\n\021waiting_hear"
+      "tbeat\030\007 \001(\0132-.shardora.elect.protobuf.Wa"
+      "itingNodeHeartbeat\022G\n\017leader_rotation\030\010 "
+      "\001(\0132..shardora.elect.protobuf.LeaderRota"
+      "tionMessage\022E\n\016sync_stoke_req\030\t \001(\0132-.sh"
+      "ardora.elect.protobuf.SyncNodeStokeReque"
+      "st\022F\n\016sync_stoke_res\030\n \001(\0132..shardora.el"
+      "ect.protobuf.SyncNodeStokeResponse"
   };
   ::google::protobuf::DescriptorPool::InternalAddGeneratedFile(
-      descriptor, 2050);
+      descriptor, 2074);
   ::google::protobuf::MessageFactory::InternalRegisterGeneratedFile(
     "protos/elect.proto", &protobuf_RegisterTypes);
 }
@@ -2710,6 +2712,7 @@ const int member::kPoolIdxModNumFieldNumber;
 const int member::kMiningAmountFieldNumber;
 const int member::kFtsValueFieldNumber;
 const int member::kConsensusGapFieldNumber;
+const int member::kPqPublicKeyFieldNumber;
 #endif  // !defined(_MSC_VER) || _MSC_VER >= 1900
 
 member::member()
@@ -2728,6 +2731,10 @@ member::member(const member& from)
   if (from.has_pubkey()) {
     pubkey_.AssignWithDefault(&::google::protobuf::internal::GetEmptyStringAlreadyInited(), from.pubkey_);
   }
+  pq_public_key_.UnsafeSetDefault(&::google::protobuf::internal::GetEmptyStringAlreadyInited());
+  if (from.has_pq_public_key()) {
+    pq_public_key_.AssignWithDefault(&::google::protobuf::internal::GetEmptyStringAlreadyInited(), from.pq_public_key_);
+  }
   ::memcpy(&mining_amount_, &from.mining_amount_,
     static_cast<size_t>(reinterpret_cast<char*>(&pool_idx_mod_num_) -
     reinterpret_cast<char*>(&mining_amount_)) + sizeof(pool_idx_mod_num_));
@@ -2736,6 +2743,7 @@ member::member(const member& from)
 
 void member::SharedCtor() {
   pubkey_.UnsafeSetDefault(&::google::protobuf::internal::GetEmptyStringAlreadyInited());
+  pq_public_key_.UnsafeSetDefault(&::google::protobuf::internal::GetEmptyStringAlreadyInited());
   ::memset(&mining_amount_, 0, static_cast<size_t>(
       reinterpret_cast<char*>(&pool_idx_mod_num_) -
       reinterpret_cast<char*>(&mining_amount_)) + sizeof(pool_idx_mod_num_));
@@ -2748,6 +2756,7 @@ member::~member() {
 
 void member::SharedDtor() {
   pubkey_.DestroyNoArena(&::google::protobuf::internal::GetEmptyStringAlreadyInited());
+  pq_public_key_.DestroyNoArena(&::google::protobuf::internal::GetEmptyStringAlreadyInited());
 }
 
 void member::SetCachedSize(int size) const {
@@ -2771,10 +2780,15 @@ void member::Clear() {
   (void) cached_has_bits;
 
   cached_has_bits = _has_bits_[0];
-  if (cached_has_bits & 0x00000001u) {
-    pubkey_.ClearNonDefaultToEmptyNoArena();
+  if (cached_has_bits & 3u) {
+    if (cached_has_bits & 0x00000001u) {
+      pubkey_.ClearNonDefaultToEmptyNoArena();
+    }
+    if (cached_has_bits & 0x00000002u) {
+      pq_public_key_.ClearNonDefaultToEmptyNoArena();
+    }
   }
-  if (cached_has_bits & 30u) {
+  if (cached_has_bits & 60u) {
     ::memset(&mining_amount_, 0, static_cast<size_t>(
         reinterpret_cast<char*>(&pool_idx_mod_num_) -
         reinterpret_cast<char*>(&mining_amount_)) + sizeof(pool_idx_mod_num_));
@@ -2861,6 +2875,18 @@ bool member::MergePartialFromCodedStream(
         break;
       }
 
+      // optional bytes pq_public_key = 6;
+      case 6: {
+        if (static_cast< ::google::protobuf::uint8>(tag) ==
+            static_cast< ::google::protobuf::uint8>(50u /* 50 & 0xFF */)) {
+          DO_(::google::protobuf::internal::WireFormatLite::ReadBytes(
+                input, this->mutable_pq_public_key()));
+        } else {
+          goto handle_unusual;
+        }
+        break;
+      }
+
       default: {
       handle_unusual:
         if (tag == 0) {
@@ -2895,23 +2921,29 @@ void member::SerializeWithCachedSizes(
   }
 
   // optional int32 pool_idx_mod_num = 2;
-  if (cached_has_bits & 0x00000010u) {
+  if (cached_has_bits & 0x00000020u) {
     ::google::protobuf::internal::WireFormatLite::WriteInt32(2, this->pool_idx_mod_num(), output);
   }
 
   // optional uint64 mining_amount = 3;
-  if (cached_has_bits & 0x00000002u) {
+  if (cached_has_bits & 0x00000004u) {
     ::google::protobuf::internal::WireFormatLite::WriteUInt64(3, this->mining_amount(), output);
   }
 
   // optional uint64 fts_value = 4;
-  if (cached_has_bits & 0x00000004u) {
+  if (cached_has_bits & 0x00000008u) {
     ::google::protobuf::internal::WireFormatLite::WriteUInt64(4, this->fts_value(), output);
   }
 
   // optional uint64 consensus_gap = 5;
-  if (cached_has_bits & 0x00000008u) {
+  if (cached_has_bits & 0x00000010u) {
     ::google::protobuf::internal::WireFormatLite::WriteUInt64(5, this->consensus_gap(), output);
+  }
+
+  // optional bytes pq_public_key = 6;
+  if (cached_has_bits & 0x00000002u) {
+    ::google::protobuf::internal::WireFormatLite::WriteBytesMaybeAliased(
+      6, this->pq_public_key(), output);
   }
 
   if (_internal_metadata_.have_unknown_fields()) {
@@ -2937,23 +2969,30 @@ void member::SerializeWithCachedSizes(
   }
 
   // optional int32 pool_idx_mod_num = 2;
-  if (cached_has_bits & 0x00000010u) {
+  if (cached_has_bits & 0x00000020u) {
     target = ::google::protobuf::internal::WireFormatLite::WriteInt32ToArray(2, this->pool_idx_mod_num(), target);
   }
 
   // optional uint64 mining_amount = 3;
-  if (cached_has_bits & 0x00000002u) {
+  if (cached_has_bits & 0x00000004u) {
     target = ::google::protobuf::internal::WireFormatLite::WriteUInt64ToArray(3, this->mining_amount(), target);
   }
 
   // optional uint64 fts_value = 4;
-  if (cached_has_bits & 0x00000004u) {
+  if (cached_has_bits & 0x00000008u) {
     target = ::google::protobuf::internal::WireFormatLite::WriteUInt64ToArray(4, this->fts_value(), target);
   }
 
   // optional uint64 consensus_gap = 5;
-  if (cached_has_bits & 0x00000008u) {
+  if (cached_has_bits & 0x00000010u) {
     target = ::google::protobuf::internal::WireFormatLite::WriteUInt64ToArray(5, this->consensus_gap(), target);
+  }
+
+  // optional bytes pq_public_key = 6;
+  if (cached_has_bits & 0x00000002u) {
+    target =
+      ::google::protobuf::internal::WireFormatLite::WriteBytesToArray(
+        6, this->pq_public_key(), target);
   }
 
   if (_internal_metadata_.have_unknown_fields()) {
@@ -2973,12 +3012,19 @@ size_t member::ByteSizeLong() const {
       ::google::protobuf::internal::WireFormat::ComputeUnknownFieldsSize(
         _internal_metadata_.unknown_fields());
   }
-  if (_has_bits_[0 / 32] & 31u) {
+  if (_has_bits_[0 / 32] & 63u) {
     // optional bytes pubkey = 1;
     if (has_pubkey()) {
       total_size += 1 +
         ::google::protobuf::internal::WireFormatLite::BytesSize(
           this->pubkey());
+    }
+
+    // optional bytes pq_public_key = 6;
+    if (has_pq_public_key()) {
+      total_size += 1 +
+        ::google::protobuf::internal::WireFormatLite::BytesSize(
+          this->pq_public_key());
     }
 
     // optional uint64 mining_amount = 3;
@@ -3038,21 +3084,25 @@ void member::MergeFrom(const member& from) {
   (void) cached_has_bits;
 
   cached_has_bits = from._has_bits_[0];
-  if (cached_has_bits & 31u) {
+  if (cached_has_bits & 63u) {
     if (cached_has_bits & 0x00000001u) {
       set_has_pubkey();
       pubkey_.AssignWithDefault(&::google::protobuf::internal::GetEmptyStringAlreadyInited(), from.pubkey_);
     }
     if (cached_has_bits & 0x00000002u) {
-      mining_amount_ = from.mining_amount_;
+      set_has_pq_public_key();
+      pq_public_key_.AssignWithDefault(&::google::protobuf::internal::GetEmptyStringAlreadyInited(), from.pq_public_key_);
     }
     if (cached_has_bits & 0x00000004u) {
-      fts_value_ = from.fts_value_;
+      mining_amount_ = from.mining_amount_;
     }
     if (cached_has_bits & 0x00000008u) {
-      consensus_gap_ = from.consensus_gap_;
+      fts_value_ = from.fts_value_;
     }
     if (cached_has_bits & 0x00000010u) {
+      consensus_gap_ = from.consensus_gap_;
+    }
+    if (cached_has_bits & 0x00000020u) {
       pool_idx_mod_num_ = from.pool_idx_mod_num_;
     }
     _has_bits_[0] |= cached_has_bits;
@@ -3084,6 +3134,8 @@ void member::Swap(member* other) {
 void member::InternalSwap(member* other) {
   using std::swap;
   pubkey_.Swap(&other->pubkey_, &::google::protobuf::internal::GetEmptyStringAlreadyInited(),
+    GetArenaNoVirtual());
+  pq_public_key_.Swap(&other->pq_public_key_, &::google::protobuf::internal::GetEmptyStringAlreadyInited(),
     GetArenaNoVirtual());
   swap(mining_amount_, other->mining_amount_);
   swap(fts_value_, other->fts_value_);

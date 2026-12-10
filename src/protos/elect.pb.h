@@ -1114,6 +1114,21 @@ class member : public ::google::protobuf::Message /* @@protoc_insertion_point(cl
   ::std::string* release_pubkey();
   void set_allocated_pubkey(::std::string* pubkey);
 
+  // optional bytes pq_public_key = 6;
+  bool has_pq_public_key() const;
+  void clear_pq_public_key();
+  static const int kPqPublicKeyFieldNumber = 6;
+  const ::std::string& pq_public_key() const;
+  void set_pq_public_key(const ::std::string& value);
+  #if LANG_CXX11
+  void set_pq_public_key(::std::string&& value);
+  #endif
+  void set_pq_public_key(const char* value);
+  void set_pq_public_key(const void* value, size_t size);
+  ::std::string* mutable_pq_public_key();
+  ::std::string* release_pq_public_key();
+  void set_allocated_pq_public_key(::std::string* pq_public_key);
+
   // optional uint64 mining_amount = 3;
   bool has_mining_amount() const;
   void clear_mining_amount();
@@ -1154,11 +1169,14 @@ class member : public ::google::protobuf::Message /* @@protoc_insertion_point(cl
   void clear_has_fts_value();
   void set_has_consensus_gap();
   void clear_has_consensus_gap();
+  void set_has_pq_public_key();
+  void clear_has_pq_public_key();
 
   ::google::protobuf::internal::InternalMetadataWithArena _internal_metadata_;
   ::google::protobuf::internal::HasBits<1> _has_bits_;
   mutable ::google::protobuf::internal::CachedSize _cached_size_;
   ::google::protobuf::internal::ArenaStringPtr pubkey_;
+  ::google::protobuf::internal::ArenaStringPtr pq_public_key_;
   ::google::protobuf::uint64 mining_amount_;
   ::google::protobuf::uint64 fts_value_;
   ::google::protobuf::uint64 consensus_gap_;
@@ -3920,13 +3938,13 @@ inline void member::set_allocated_pubkey(::std::string* pubkey) {
 
 // optional int32 pool_idx_mod_num = 2;
 inline bool member::has_pool_idx_mod_num() const {
-  return (_has_bits_[0] & 0x00000010u) != 0;
+  return (_has_bits_[0] & 0x00000020u) != 0;
 }
 inline void member::set_has_pool_idx_mod_num() {
-  _has_bits_[0] |= 0x00000010u;
+  _has_bits_[0] |= 0x00000020u;
 }
 inline void member::clear_has_pool_idx_mod_num() {
-  _has_bits_[0] &= ~0x00000010u;
+  _has_bits_[0] &= ~0x00000020u;
 }
 inline void member::clear_pool_idx_mod_num() {
   pool_idx_mod_num_ = 0;
@@ -3944,13 +3962,13 @@ inline void member::set_pool_idx_mod_num(::google::protobuf::int32 value) {
 
 // optional uint64 mining_amount = 3;
 inline bool member::has_mining_amount() const {
-  return (_has_bits_[0] & 0x00000002u) != 0;
+  return (_has_bits_[0] & 0x00000004u) != 0;
 }
 inline void member::set_has_mining_amount() {
-  _has_bits_[0] |= 0x00000002u;
+  _has_bits_[0] |= 0x00000004u;
 }
 inline void member::clear_has_mining_amount() {
-  _has_bits_[0] &= ~0x00000002u;
+  _has_bits_[0] &= ~0x00000004u;
 }
 inline void member::clear_mining_amount() {
   mining_amount_ = GOOGLE_ULONGLONG(0);
@@ -3968,13 +3986,13 @@ inline void member::set_mining_amount(::google::protobuf::uint64 value) {
 
 // optional uint64 fts_value = 4;
 inline bool member::has_fts_value() const {
-  return (_has_bits_[0] & 0x00000004u) != 0;
+  return (_has_bits_[0] & 0x00000008u) != 0;
 }
 inline void member::set_has_fts_value() {
-  _has_bits_[0] |= 0x00000004u;
+  _has_bits_[0] |= 0x00000008u;
 }
 inline void member::clear_has_fts_value() {
-  _has_bits_[0] &= ~0x00000004u;
+  _has_bits_[0] &= ~0x00000008u;
 }
 inline void member::clear_fts_value() {
   fts_value_ = GOOGLE_ULONGLONG(0);
@@ -3992,13 +4010,13 @@ inline void member::set_fts_value(::google::protobuf::uint64 value) {
 
 // optional uint64 consensus_gap = 5;
 inline bool member::has_consensus_gap() const {
-  return (_has_bits_[0] & 0x00000008u) != 0;
+  return (_has_bits_[0] & 0x00000010u) != 0;
 }
 inline void member::set_has_consensus_gap() {
-  _has_bits_[0] |= 0x00000008u;
+  _has_bits_[0] |= 0x00000010u;
 }
 inline void member::clear_has_consensus_gap() {
-  _has_bits_[0] &= ~0x00000008u;
+  _has_bits_[0] &= ~0x00000010u;
 }
 inline void member::clear_consensus_gap() {
   consensus_gap_ = GOOGLE_ULONGLONG(0);
@@ -4012,6 +4030,72 @@ inline void member::set_consensus_gap(::google::protobuf::uint64 value) {
   set_has_consensus_gap();
   consensus_gap_ = value;
   // @@protoc_insertion_point(field_set:shardora.elect.protobuf.member.consensus_gap)
+}
+
+// optional bytes pq_public_key = 6;
+inline bool member::has_pq_public_key() const {
+  return (_has_bits_[0] & 0x00000002u) != 0;
+}
+inline void member::set_has_pq_public_key() {
+  _has_bits_[0] |= 0x00000002u;
+}
+inline void member::clear_has_pq_public_key() {
+  _has_bits_[0] &= ~0x00000002u;
+}
+inline void member::clear_pq_public_key() {
+  pq_public_key_.ClearToEmptyNoArena(&::google::protobuf::internal::GetEmptyStringAlreadyInited());
+  clear_has_pq_public_key();
+}
+inline const ::std::string& member::pq_public_key() const {
+  // @@protoc_insertion_point(field_get:shardora.elect.protobuf.member.pq_public_key)
+  return pq_public_key_.GetNoArena();
+}
+inline void member::set_pq_public_key(const ::std::string& value) {
+  set_has_pq_public_key();
+  pq_public_key_.SetNoArena(&::google::protobuf::internal::GetEmptyStringAlreadyInited(), value);
+  // @@protoc_insertion_point(field_set:shardora.elect.protobuf.member.pq_public_key)
+}
+#if LANG_CXX11
+inline void member::set_pq_public_key(::std::string&& value) {
+  set_has_pq_public_key();
+  pq_public_key_.SetNoArena(
+    &::google::protobuf::internal::GetEmptyStringAlreadyInited(), ::std::move(value));
+  // @@protoc_insertion_point(field_set_rvalue:shardora.elect.protobuf.member.pq_public_key)
+}
+#endif
+inline void member::set_pq_public_key(const char* value) {
+  GOOGLE_DCHECK(value != NULL);
+  set_has_pq_public_key();
+  pq_public_key_.SetNoArena(&::google::protobuf::internal::GetEmptyStringAlreadyInited(), ::std::string(value));
+  // @@protoc_insertion_point(field_set_char:shardora.elect.protobuf.member.pq_public_key)
+}
+inline void member::set_pq_public_key(const void* value, size_t size) {
+  set_has_pq_public_key();
+  pq_public_key_.SetNoArena(&::google::protobuf::internal::GetEmptyStringAlreadyInited(),
+      ::std::string(reinterpret_cast<const char*>(value), size));
+  // @@protoc_insertion_point(field_set_pointer:shardora.elect.protobuf.member.pq_public_key)
+}
+inline ::std::string* member::mutable_pq_public_key() {
+  set_has_pq_public_key();
+  // @@protoc_insertion_point(field_mutable:shardora.elect.protobuf.member.pq_public_key)
+  return pq_public_key_.MutableNoArena(&::google::protobuf::internal::GetEmptyStringAlreadyInited());
+}
+inline ::std::string* member::release_pq_public_key() {
+  // @@protoc_insertion_point(field_release:shardora.elect.protobuf.member.pq_public_key)
+  if (!has_pq_public_key()) {
+    return NULL;
+  }
+  clear_has_pq_public_key();
+  return pq_public_key_.ReleaseNonDefaultNoArena(&::google::protobuf::internal::GetEmptyStringAlreadyInited());
+}
+inline void member::set_allocated_pq_public_key(::std::string* pq_public_key) {
+  if (pq_public_key != NULL) {
+    set_has_pq_public_key();
+  } else {
+    clear_has_pq_public_key();
+  }
+  pq_public_key_.SetAllocatedNoArena(&::google::protobuf::internal::GetEmptyStringAlreadyInited(), pq_public_key);
+  // @@protoc_insertion_point(field_set_allocated:shardora.elect.protobuf.member.pq_public_key)
 }
 
 // -------------------------------------------------------------------

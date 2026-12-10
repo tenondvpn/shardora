@@ -706,6 +706,110 @@ int main(int argc, char** argv) {
         return 0;
     }
 
+    // ── Mode K: Generate ML-DSA-44 keypair -> stdout "<prikey_hex>\t<pubkey_hex>\t<addr_hex>"
+    if (argv[1][0] == 'K') {
+        auto oqs = std::make_shared<security::Oqs>();
+        std::string blob;
+        if (oqs->GenerateKeyPair(&blob) != security::kSecuritySuccess) {
+            std::cerr << "OQS keygen failed" << std::endl;
+            return 1;
+        }
+        std::cout << common::Encode::HexEncode(blob) << "\t"
+                  << common::Encode::HexEncode(oqs->GetPublicKey()) << "\t"
+                  << common::Encode::HexEncode(oqs->GetAddress()) << std::endl;
+        return 0;
+    }
+
+    // ── Mode F: Fund one or more hex addresses from ML-DSA-44 genesis funder
+    // Usage: txcli F <shard> <ip> <tcp_port> <http_port> <node_count> <shards_file> <addr1> [addr2...]
+    if (argv[1][0] == 'F') {
+        if (argc < 9) {
+            std::cerr << "Usage: txcli F <shard> <ip> <tcp_port> <http_port> <node_count> <shards_file> <addr1> [addr2...]" << std::endl;
+            return 1;
+        }
+        int32_t target_shard = std::stoi(argv[2]);
+        std::string node_ip = argv[3];
+        uint16_t tcp_port = static_cast<uint16_t>(std::stoi(argv[4]));
+        uint16_t http_port = static_cast<uint16_t>(std::stoi(argv[5]));
+        int node_count = std::stoi(argv[6]);
+        std::string shards_file = argv[7];
+
+        WriteDefaultLogConf();
+        std::ifstream sf(shards_file);
+        std::string line;
+        if (!sf.is_open() || !std::getline(sf, line) || line.size() < 7744) {
+            std::cerr << "[FUND] Failed to read key from " << shards_file << std::endl;
+            return 1;
+        }
+        auto tab_pos = line.find('\t');
+        std::string funder_blob = common::Encode::HexDecode(
+            tab_pos == std::string::npos ? line.substr(0, 7744) : line.substr(0, tab_pos));
+        auto oqs_funder = std::make_shared<security::Oqs>();
+        if (oqs_funder->SetPrivateKey(funder_blob) != security::kSecuritySuccess) {
+            std::cerr << "[FUND] Invalid ML-DSA-44 funder key" << std::endl;
+            return 1;
+        }
+
+        transport::MultiThreadHandler net_handler;
+        std::shared_ptr<security::Security> sec = oqs_funder;
+        auto db_ptr = std::make_shared<db::Db>();
+        if (!db_ptr->Init("/tmp/txcli_fund_db") || net_handler.Init(db_ptr, sec) != 0 ||
+                transport::TcpTransport::Instance()->Init("127.0.0.1:13798", 128, false, &net_handler) != 0 ||
+                transport::TcpTransport::Instance()->Start(false) != 0) {
+            std::cerr << "[FUND] Transport init failed" << std::endl;
+            return 1;
+        }
+
+        ShardoraSDK sdk(node_ip, http_port);
+        std::string funder_hex = common::Encode::HexEncode(oqs_funder->GetAddress());
+        int64_t nonce = sdk.fetchNonce(funder_hex);
+        if (nonce < 0) nonce = 0;
+        const uint64_t kAmount = 5000000000ULL;
+
+        std::vector<std::string> targets;
+        std::vector<transport::MessagePtr> msgs;
+        for (int i = 8; i < argc; ++i) {
+            std::string addr_hex = argv[i];
+            std::string addr_raw = common::Encode::HexDecode(addr_hex);
+            auto msg = CreateTransactionWithAttr(
+                sec, static_cast<uint64_t>(++nonce), funder_blob,
+                addr_raw, "", "", kAmount, 210000, 1, target_shard);
+            if (!msg) continue;
+            for (int n = 0; n < node_count; ++n) {
+                transport::TcpTransport::Instance()->Send(
+                    node_ip, static_cast<uint16_t>(tcp_port + n), msg->header);
+            }
+            targets.push_back(addr_hex);
+            msgs.push_back(msg);
+            std::cout << "[FUND] Sent " << kAmount << " -> " << addr_hex << " (nonce=" << nonce << ")" << std::endl;
+        }
+
+        bool all_ok = false;
+        for (int s = 0; s < 150; ++s) {
+            sleep(2);
+            all_ok = true;
+            for (size_t i = 0; i < targets.size(); ++i) {
+                int64_t bal = sdk.fetchBalance(targets[i]);
+                if (bal < static_cast<int64_t>(kAmount)) {
+                    all_ok = false;
+                    if (s > 0 && s % 20 == 0) {
+                        for (int n = 0; n < node_count; ++n) {
+                            transport::TcpTransport::Instance()->Send(
+                                node_ip, static_cast<uint16_t>(tcp_port + n), msgs[i]->header);
+                        }
+                    }
+                }
+            }
+            if (all_ok) break;
+        }
+        transport::TcpTransport::Instance()->Stop();
+        for (const auto& t : targets) {
+            std::cout << "[FUND] Target " << t << " final balance=" << sdk.fetchBalance(t) << std::endl;
+        }
+        std::cout << (all_ok ? "FUND_ALL_OK" : "FUND_TIMEOUT") << std::endl;
+        return all_ok ? 0 : 1;
+    }
+
     // ── Mode 9: Pure Post-Quantum (ML-DSA-44) End-to-End Transaction Test ───
     // Usage: txcli 9 <shard> <ip> <tcp_port> [http_port] [node_count] [shards_file]
     if (argv[1][0] == '9') {
