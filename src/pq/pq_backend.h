@@ -63,6 +63,11 @@ public:
         uint32_t* signer_count) = 0;
 };
 
+// Factory for selecting a concrete PqBackend by config name:
+//   "" or "mldsa" / "ml-dsa-44"      -> MlDsaBackend (always available)
+//   "falcon_labrador" / "falcon-512" -> FalconLabradorBackend (requires SHARDORA_ENABLE_LABRADOR)
+std::shared_ptr<PqBackend> CreatePqBackend(const std::string& name);
+
 }  // namespace pq
 
 }  // namespace shardora

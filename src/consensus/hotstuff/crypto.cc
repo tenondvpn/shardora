@@ -497,8 +497,17 @@ Status Crypto::PqVerifyQC(const QC& qc) {
         }
 
         std::vector<std::string> pks;
+        const bool use_falcon = common::GlobalInfo::Instance()->use_falcon_labrador();
         for (const auto& m : *item->Members()) {
-            pks.push_back(m->pubkey);
+            if (use_falcon) {
+                pq::Bytes slot_pk;
+                if (!pq->LookupSlotPublicKey(m->id, &slot_pk)) {
+                    return Status::kBlsVerifyFailed;
+                }
+                pks.push_back(std::move(slot_pk));
+            } else {
+                pks.push_back(m->pubkey);
+            }
         }
 
         return pq->VerifyQcWithKeys(pks, GetQCMsgHash(qc), agg) ?

@@ -79,6 +79,7 @@ int GlobalInfo::Init(const common::Config& config) {
     config.Get("shardora", "for_explorer", for_explorer_);
     config.Get("shardora", "each_shard_max_members", each_shard_max_members_);
     config.Get("shardora", "test_replace_count", test_replace_count_);
+    config.Get("shardora", "pq_backend", pq_backend_);
     config.Get("shardora", "join_root", join_root_);
     std::string str_contry;
     if (!config.Get("shardora", "country", str_contry) || str_contry.empty()) {

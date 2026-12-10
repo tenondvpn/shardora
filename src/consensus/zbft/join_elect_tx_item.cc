@@ -85,6 +85,21 @@ int JoinElectTxItem::HandleTx(
             break;
         }
 
+        // In Falcon-512 + LaBRADOR mode, non-redeem join transactions must carry a valid
+        // 897-byte Falcon-512 slot public key so all nodes can populate the same SlotTable.
+        const bool is_redeem = join_info.has_stake_op() &&
+            join_info.stake_op() == bls::protobuf::STAKE_OP_REDEEM;
+        if (common::GlobalInfo::Instance()->use_falcon_labrador() && !is_redeem) {
+            if (!join_info.has_pq_public_key() ||
+                    join_info.pq_public_key().size() != pq::kFalcon512PublicKeySize) {
+                block_tx.set_status(consensus::kConsensusError);
+                SHARDORA_ERROR("falcon_labrador mode: join elect has invalid pq_public_key, addr: %s, size: %u",
+                    common::Encode::HexEncode(from).c_str(),
+                    (uint32_t)join_info.pq_public_key().size());
+                break;
+            }
+        }
+
     } while (0);
 
     if (block_tx.status() == kConsensusSuccess) {

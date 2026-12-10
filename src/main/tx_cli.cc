@@ -706,6 +706,183 @@ int main(int argc, char** argv) {
         return 0;
     }
 
+    // ── Mode 9: Pure Post-Quantum (ML-DSA-44) End-to-End Transaction Test ───
+    // Usage: txcli 9 <shard> <ip> <tcp_port> [http_port] [node_count] [shards_file]
+    if (argv[1][0] == '9') {
+        int32_t target_shard = (argc >= 3) ? std::stoi(argv[2]) : 3;
+        std::string node_ip = (argc >= 4) ? argv[3] : "127.0.0.1";
+        uint16_t tcp_port = (argc >= 5) ? static_cast<uint16_t>(std::stoi(argv[4])) : 13001;
+        uint16_t http_port = (argc >= 6) ? static_cast<uint16_t>(std::stoi(argv[5])) : static_cast<uint16_t>(tcp_port + 10000);
+        int node_count = (argc >= 7) ? std::stoi(argv[6]) : 4;
+        std::string shards_file = (argc >= 8) ? argv[7] : (std::string("./shards") + std::to_string(target_shard));
+
+        WriteDefaultLogConf();
+
+        // Read line 1 (Funder) and line 2 (existing ML-DSA-44 receiver on shard 3) from shards<N>
+        std::ifstream sf(shards_file);
+        std::string line, line2;
+        if (!sf.is_open() || !std::getline(sf, line) || line.size() < 7744) {
+            std::cerr << "[PQC] Failed to read ML-DSA-44 genesis key from " << shards_file << std::endl;
+            return 1;
+        }
+        std::getline(sf, line2);
+        auto tab_pos = line.find('\t');
+        std::string funder_blob = common::Encode::HexDecode(
+            tab_pos == std::string::npos ? line.substr(0, 7744) : line.substr(0, tab_pos));
+        auto oqs_funder = std::make_shared<security::Oqs>();
+        if (oqs_funder->SetPrivateKey(funder_blob) != security::kSecuritySuccess) {
+            std::cerr << "[PQC] Invalid ML-DSA-44 funder private key" << std::endl;
+            return 1;
+        }
+        auto oqs_peer = std::make_shared<security::Oqs>();
+        if (line2.size() >= 7744) {
+            auto tp2 = line2.find('\t');
+            std::string peer_blob = common::Encode::HexDecode(
+                tp2 == std::string::npos ? line2.substr(0, 7744) : line2.substr(0, tp2));
+            oqs_peer->SetPrivateKey(peer_blob);
+        }
+
+        transport::MultiThreadHandler net_handler;
+        std::shared_ptr<security::Security> sec = oqs_funder;
+        auto db_ptr = std::make_shared<db::Db>();
+        if (!db_ptr->Init("/tmp/txcli_pqc_db")) {
+            std::cerr << "init db failed" << std::endl;
+            return 1;
+        }
+        if (net_handler.Init(db_ptr, sec) != 0) {
+            std::cerr << "init net handler failed" << std::endl;
+            return 1;
+        }
+        if (transport::TcpTransport::Instance()->Init("127.0.0.1:13799", 128, false, &net_handler) != 0) {
+            std::cerr << "init tcp failed" << std::endl;
+            return 1;
+        }
+        if (transport::TcpTransport::Instance()->Start(false) != 0) {
+            std::cerr << "start tcp failed" << std::endl;
+            return 1;
+        }
+
+        // Generate two fresh ML-DSA-44 post-quantum accounts (A and B)
+        auto oqs_a = std::make_shared<security::Oqs>();
+        auto oqs_b = std::make_shared<security::Oqs>();
+        std::string blob_a, blob_b;
+        if (oqs_a->GenerateKeyPair(&blob_a) != security::kSecuritySuccess ||
+                oqs_b->GenerateKeyPair(&blob_b) != security::kSecuritySuccess) {
+            std::cerr << "OQS ML-DSA-44 keygen failed" << std::endl;
+            transport::TcpTransport::Instance()->Stop();
+            return 1;
+        }
+        std::string addr_f_hex = common::Encode::HexEncode(oqs_funder->GetAddress());
+        std::string addr_a = oqs_a->GetAddress();
+        std::string addr_b = oqs_b->GetAddress();
+        std::string addr_a_hex = common::Encode::HexEncode(addr_a);
+        std::string addr_b_hex = common::Encode::HexEncode(addr_b);
+        std::cout << "[PQC] Genesis ML-DSA-44 Funder: " << addr_f_hex
+                  << " (pk=" << oqs_funder->GetPublicKey().size() << "B)" << std::endl;
+        std::cout << "[PQC] Fresh ML-DSA-44 Account A: " << addr_a_hex << std::endl;
+        std::cout << "[PQC] Fresh ML-DSA-44 Account B: " << addr_b_hex << std::endl;
+
+        ShardoraSDK sdk(node_ip, http_port);
+        int64_t funder_nonce = sdk.fetchNonce(addr_f_hex);
+        int64_t funder_bal = sdk.fetchBalance(addr_f_hex);
+        std::cout << "[PQC] Funder initial balance=" << funder_bal << " nonce=" << funder_nonce << std::endl;
+        if (funder_nonce < 0) funder_nonce = 0;
+
+        auto send_to_shard = [&](const transport::MessagePtr& msg) {
+            int ok = 0;
+            for (int n = 0; n < node_count; ++n) {
+                if (transport::TcpTransport::Instance()->Send(
+                        node_ip, static_cast<uint16_t>(tcp_port + n), msg->header) == 0) {
+                    ++ok;
+                }
+            }
+            return ok;
+        };
+
+        // Step 1: Pure ML-DSA-44 tx (Genesis Funder -> Fresh ML-DSA-44 Account A)
+        const uint64_t kFundAmount = 500000000ULL;
+        std::shared_ptr<security::Security> sec_f = oqs_funder;
+        auto fund_msg = CreateTransactionWithAttr(
+            sec_f, static_cast<uint64_t>(funder_nonce + 1), funder_blob,
+            addr_a, "", "", kFundAmount, 210000, 1, target_shard);
+        if (!fund_msg || send_to_shard(fund_msg) == 0) {
+            std::cerr << "[PQC] Failed to send ML-DSA-44 tx #1" << std::endl;
+            transport::TcpTransport::Instance()->Stop();
+            return 1;
+        }
+        std::cout << "[PQC] Sent ML-DSA-44 tx #1 (pk=" << fund_msg->header.tx_proto().pubkey().size()
+                  << "B, sig=" << fund_msg->header.tx_proto().sign().size()
+                  << "B, amount=" << kFundAmount << ") Funder -> A, waiting confirmation..." << std::endl;
+
+        int64_t bal_a = -1;
+        for (int s = 0; s < 260; ++s) {
+            sleep(1);
+            bal_a = sdk.fetchBalance(addr_a_hex);
+            if (bal_a >= static_cast<int64_t>(kFundAmount)) {
+                break;
+            }
+            if (s > 0 && s % 45 == 0) {
+                send_to_shard(fund_msg);
+            }
+        }
+        if (bal_a < static_cast<int64_t>(kFundAmount)) {
+            std::cerr << "[PQC] Timeout waiting for ML-DSA-44 tx #1 (bal_a=" << bal_a << ")" << std::endl;
+            transport::TcpTransport::Instance()->Stop();
+            return 1;
+        }
+        std::cout << "[PQC] ML-DSA-44 tx #1 CONFIRMED! Account A balance=" << bal_a << std::endl;
+
+        // Step 2: Pure ML-DSA-44 tx from Fresh Account A -> Existing ML-DSA-44 Peer on shard 3
+        std::string recv_addr = oqs_peer->GetAddress().empty() ? addr_b : oqs_peer->GetAddress();
+        std::string recv_hex = common::Encode::HexEncode(recv_addr);
+        int64_t recv_bal_before = sdk.fetchBalance(recv_hex);
+        if (recv_bal_before < 0) recv_bal_before = 0;
+        int64_t nonce_a = sdk.fetchNonce(addr_a_hex);
+        if (nonce_a < 0) nonce_a = 0;
+        const uint64_t kTransferAmount = 12345678ULL;
+        std::shared_ptr<security::Security> sec_a = oqs_a;
+        auto pq_msg = CreateTransactionWithAttr(
+            sec_a, static_cast<uint64_t>(nonce_a + 1), blob_a,
+            recv_addr, "", "", kTransferAmount, 210000, 1, target_shard);
+        if (!pq_msg || send_to_shard(pq_msg) == 0) {
+            std::cerr << "[PQC] Failed to send ML-DSA-44 tx #2" << std::endl;
+            transport::TcpTransport::Instance()->Stop();
+            return 1;
+        }
+        std::cout << "[PQC] Sent ML-DSA-44 tx #2 (pk=" << pq_msg->header.tx_proto().pubkey().size()
+                  << "B, sig=" << pq_msg->header.tx_proto().sign().size()
+                  << "B, amount=" << kTransferAmount << ") A -> " << recv_hex
+                  << " (before=" << recv_bal_before << "), waiting confirmation..." << std::endl;
+
+        int64_t recv_bal_after = recv_bal_before;
+        for (int s = 0; s < 180; ++s) {
+            sleep(1);
+            recv_bal_after = sdk.fetchBalance(recv_hex);
+            if (recv_bal_after >= recv_bal_before + static_cast<int64_t>(kTransferAmount)) {
+                break;
+            }
+            if (s > 0 && s % 45 == 0) {
+                send_to_shard(pq_msg);
+            }
+        }
+        int64_t final_bal_a = sdk.fetchBalance(addr_a_hex);
+        int64_t final_nonce_a = sdk.fetchNonce(addr_a_hex);
+        transport::TcpTransport::Instance()->Stop();
+
+        if (recv_bal_after >= recv_bal_before + static_cast<int64_t>(kTransferAmount)) {
+            std::cout << "[PQC] ML-DSA-44 tx #2 CONFIRMED! Receiver balance: "
+                      << recv_bal_before << " -> " << recv_bal_after
+                      << " (+" << (recv_bal_after - recv_bal_before) << ")"
+                      << ", Account A final balance=" << final_bal_a
+                      << ", nonce=" << final_nonce_a << std::endl;
+            std::cout << "PQC_TX_E2E_SUCCESS" << std::endl;
+            return 0;
+        }
+        std::cerr << "[PQC] Timeout waiting for ML-DSA-44 tx #2 (recv_after=" << recv_bal_after
+                  << ", bal_a=" << final_bal_a << ", nonce_a=" << final_nonce_a << ")" << std::endl;
+        return 1;
+    }
+
     // ── Mode 4: 10,000 Account Stress Test ────────────────────────────────
     // Usage: txcli 4 <shard> <pool> <ip> <port> [threads] [tps] [max_tx_count]
     if (argv[1][0] == '4') {

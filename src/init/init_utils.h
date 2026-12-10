@@ -61,6 +61,8 @@ struct LeaderRotationInfo {
 struct GenisisNodeInfo {
     std::string prikey;
     std::string pubkey;
+    std::string pq_prikey;
+    std::string pq_pubkey;
     std::string id;
     std::vector<libff::alt_bn128_Fr> polynomial;
     libff::alt_bn128_Fr bls_prikey;

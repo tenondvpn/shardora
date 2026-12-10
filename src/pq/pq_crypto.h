@@ -48,6 +48,22 @@ public:
         ensure_cb_ = std::move(cb);
     }
 
+    // Optional lookup for a remote shard member's slot public key by node address
+    // (used when slot keys differ from account keys, e.g. Falcon-512 + LaBRADOR).
+    void SetKeyLookupCallback(std::function<bool(const std::string&, Bytes*)> cb) {
+        std::lock_guard<std::mutex> g(mu_);
+        key_lookup_cb_ = std::move(cb);
+    }
+
+    bool LookupSlotPublicKey(const std::string& node_id, Bytes* out) const {
+        std::function<bool(const std::string&, Bytes*)> cb;
+        {
+            std::lock_guard<std::mutex> g(mu_);
+            cb = key_lookup_cb_;
+        }
+        return cb ? cb(node_id, out) : false;
+    }
+
     bool EnsureTable(uint64_t elect_height) {
         std::function<bool(uint64_t)> cb;
         {
@@ -97,6 +113,7 @@ public:
 
 private:
     std::function<bool(uint64_t)> ensure_cb_;
+    std::function<bool(const std::string&, Bytes*)> key_lookup_cb_;
     static const uint32_t kNoPosition = 0xFFFFFFFFu;
 
     struct Collection {

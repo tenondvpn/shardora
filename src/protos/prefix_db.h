@@ -1813,8 +1813,10 @@ public:
         std::string key = kPqSecretKeyPrefix;
         key.append(security_ptr->GetAddress());
         key.append((char*)&sharding_id, sizeof(sharding_id));
+        uint32_t sk_len = static_cast<uint32_t>(secret_key.size());
         std::string plain;
         plain.append((char*)&slot_epoch, sizeof(slot_epoch));
+        plain.append((char*)&sk_len, sizeof(sk_len));
         plain.append(secret_key);
         std::string enc_data;
         if (security_ptr->Encrypt(plain, security_ptr->GetPrikey(), &enc_data) !=
@@ -1844,12 +1846,18 @@ public:
 
         std::string plain;
         if (security_ptr->Decrypt(enc_data, security_ptr->GetPrikey(), &plain) !=
-                security::kSecuritySuccess || plain.size() <= sizeof(uint64_t)) {
+                security::kSecuritySuccess ||
+                plain.size() < sizeof(uint64_t) + sizeof(uint32_t)) {
             return false;
         }
 
+        uint32_t sk_len = 0;
         memcpy(slot_epoch, plain.data(), sizeof(uint64_t));
-        secret_key->assign(plain.data() + sizeof(uint64_t), plain.size() - sizeof(uint64_t));
+        memcpy(&sk_len, plain.data() + sizeof(uint64_t), sizeof(uint32_t));
+        if (sk_len == 0 || sizeof(uint64_t) + sizeof(uint32_t) + sk_len > plain.size()) {
+            return false;
+        }
+        secret_key->assign(plain.data() + sizeof(uint64_t) + sizeof(uint32_t), sk_len);
         return true;
     }
 

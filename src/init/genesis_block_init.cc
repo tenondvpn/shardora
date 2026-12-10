@@ -2,6 +2,7 @@
 
 #include <bls/bls_utils.h>
 #include <cmath>
+#include <fstream>
 #include <consensus/hotstuff/view_block_chain.h>
 #include <utility>
 #include <vector>
@@ -407,22 +408,67 @@ bool GenesisBlockInit::CreateNodePrivateInfo(
         uint64_t elect_height,
         const std::vector<GenisisNodeInfoPtr>& genesis_nodes) {
     // PQC only: no DKG. A genesis node is identified by its ML-DSA-44 account key
-    // (prikey = secret key || public key); its position key in the slot table is that same key.
+    // (prikey = secret key || public key). In mldsa mode the slot key equals the account key;
+    // in falcon_labrador mode each genesis node also gets a Falcon-512 slot key pair persisted
+    // in the genesis DB (encrypted under its own account key) and published in JoinElectInfo.
+    const bool use_falcon = common::GlobalInfo::Instance()->use_falcon_labrador();
+    std::shared_ptr<pq::PqBackend> pq_backend;
+    if (use_falcon) {
+        pq_backend = pq::CreatePqBackend(common::GlobalInfo::Instance()->pq_backend());
+        if (pq_backend == nullptr) {
+            SHARDORA_ERROR("genesis falcon_labrador backend unavailable");
+            return false;
+        }
+    }
+
     for (uint32_t idx = 0; idx < genesis_nodes.size(); ++idx) {
         auto& node = genesis_nodes[idx];
-        security::Oqs oqs;
-        if (node->prikey.empty() || oqs.SetPrivateKey(node->prikey) != security::kSecuritySuccess) {
+        auto oqs = std::make_shared<security::Oqs>();
+        if (node->prikey.empty() || oqs->SetPrivateKey(node->prikey) != security::kSecuritySuccess) {
             SHARDORA_ERROR("genesis node %u has no valid ml-dsa key", idx);
             return false;
         }
 
-        node->pubkey = oqs.GetPublicKey();
-        node->id = oqs.GetAddress();
+        node->pubkey = oqs->GetPublicKey();
+        node->id = oqs->GetAddress();
         bls::protobuf::JoinElectInfo& join_info = node->g2_val;
         join_info.set_member_idx(idx);
         join_info.set_shard_id(sharding_id);
         join_info.set_addr(node->id);
         join_info.set_public_key(node->pubkey);
+
+        if (use_falcon) {
+            // Reuse persisted Falcon-512 slot keys across -U and -S passes via ./pq_shards<id>
+            // so the pubkeys recorded in root's election block match the keys signing shard genesis QCs.
+            const std::string pq_file = std::string("./pq_shards") + std::to_string(sharding_id);
+            std::vector<std::string> saved_blobs;
+            {
+                std::ifstream ifs(pq_file);
+                std::string line;
+                while (std::getline(ifs, line)) {
+                    if (!line.empty()) {
+                        saved_blobs.push_back(common::Encode::HexDecode(line));
+                    }
+                }
+            }
+            pq::PqKeyPair kp;
+            if (idx < saved_blobs.size() &&
+                    pq_backend->MakePublic(saved_blobs[idx], &kp.public_key)) {
+                kp.secret_key = saved_blobs[idx];
+            } else {
+                if (!pq_backend->GenerateKeyPair(&kp)) {
+                    SHARDORA_ERROR("genesis node %u falcon keygen failed", idx);
+                    return false;
+                }
+                std::ofstream ofs(pq_file, std::ios::app);
+                ofs << common::Encode::HexEncode(kp.secret_key) << "\n";
+            }
+            node->pq_prikey = kp.secret_key;
+            node->pq_pubkey = kp.public_key;
+            join_info.set_pq_public_key(node->pq_pubkey);
+            std::shared_ptr<security::Security> sec = oqs;
+            prefix_db_->SavePqSecretKey(sec, sharding_id, 0, node->pq_prikey);
+        }
     }
 
     return true;
@@ -1055,7 +1101,8 @@ void TestAggSign() {
 bool GenesisBlockInit::PqAggSignViewBlock(
         const std::vector<GenisisNodeInfoPtr>& genesis_nodes,
         view_block::protobuf::QcItem* commit_qc) {
-    auto backend = pq::MlDsaBackend::Create();
+    const bool use_falcon = common::GlobalInfo::Instance()->use_falcon_labrador();
+    auto backend = pq::CreatePqBackend(common::GlobalInfo::Instance()->pq_backend());
     if (backend == nullptr || genesis_nodes.empty()) {
         return false;
     }
@@ -1065,15 +1112,16 @@ bool GenesisBlockInit::PqAggSignViewBlock(
     auto qc_hash = hotstuff::GetQCMsgHash(*commit_qc);
     std::vector<pq::Bytes> pks;
     for (const auto& node : genesis_nodes) {
-        pks.push_back(node->pubkey);
+        pks.push_back(use_falcon ? node->pq_pubkey : node->pubkey);
     }
 
     std::vector<uint32_t> signers;
     std::vector<pq::Bytes> sigs;
     for (uint32_t i = 0; i < quorum; ++i) {
         pq::Bytes sig;
-        if (!backend->Sign(genesis_nodes[i]->prikey, qc_hash, &sig)) {
-            SHARDORA_ERROR("genesis ml-dsa sign failed: %u", i);
+        const auto& sk = use_falcon ? genesis_nodes[i]->pq_prikey : genesis_nodes[i]->prikey;
+        if (!backend->Sign(sk, qc_hash, &sig)) {
+            SHARDORA_ERROR("genesis pq sign failed (%s): %u", backend->Name(), i);
             return false;
         }
 

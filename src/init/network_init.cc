@@ -1557,25 +1557,49 @@ bool NetworkInit::DbNewBlockCallback(
     return true;
 }
 
-// Post-quantum QC: always on. A position's key is the member's ML-DSA account public key
-// (ElectItem member pubkey); the QC is the signer bitmap plus the members' individual signatures.
+// Post-quantum QC: always on.
+// [shardora] pq_backend = mldsa (default) | falcon_labrador
 // [shardora] pq_rotate_permille = 100 (default) replaces 10% of the positions per epoch.
 void NetworkInit::InitPostQuantum() {
     uint32_t rotate_permille = 100;
     conf_.Get("shardora", "pq_rotate_permille", rotate_permille);
     pq_rotate_permille_ = rotate_permille;
-    auto backend = pq::MlDsaBackend::Create();
+
+    const std::string& pq_backend_name = common::GlobalInfo::Instance()->pq_backend();
+    auto backend = pq::CreatePqBackend(pq_backend_name);
     if (backend == nullptr) {
-        INIT_ERROR("ml-dsa backend unavailable");
+        INIT_ERROR("pq backend unavailable: %s", pq_backend_name.c_str());
         return;
     }
 
     auto pq_crypto = std::make_shared<pq::PqCrypto>(backend);
     pq_mgr_ = std::make_shared<pq::PqManager>(
         backend, pq_crypto, prefix_db_, security_, common::GlobalInfo::Instance()->network_id());
-    pq_mgr_->UseAccountKey();
-    pq_mgr_->Load();
+    if (common::GlobalInfo::Instance()->use_falcon_labrador()) {
+        // Load persisted Falcon slot key (from genesis DB or previous run) before generating a new one.
+        pq_mgr_->Load();
+        pq::Bytes local_pk;
+        if (!pq_mgr_->EnsureLocalKey(0, &local_pk)) {
+            INIT_ERROR("failed to ensure local pq slot key for backend: %s", backend->Name());
+            return;
+        }
+    } else {
+        pq_mgr_->UseAccountKey();
+        pq_mgr_->Load();
+    }
     hotstuff_mgr_->SetPqCrypto(pq_crypto);
+    if (common::GlobalInfo::Instance()->use_falcon_labrador()) {
+        pq_crypto->SetKeyLookupCallback([this](const std::string& node_id, pq::Bytes* out) -> bool {
+            bls::protobuf::JoinElectInfo join_info;
+            if (!prefix_db_->GetNodeVerificationVector(node_id, &join_info) ||
+                    !join_info.has_pq_public_key() ||
+                    join_info.pq_public_key().size() != pq::kFalcon512PublicKeySize) {
+                return false;
+            }
+            *out = join_info.pq_public_key();
+            return true;
+        });
+    }
     pq_crypto->SetEnsureCallback([this](uint64_t elect_height) -> bool {
         static std::mutex ensure_mu;
         std::lock_guard<std::mutex> g(ensure_mu);
@@ -1608,9 +1632,19 @@ void NetworkInit::PqOnElection(
 
     std::vector<std::string> member_ids;
     std::vector<std::pair<std::string, pq::Bytes>> keys;
+    const bool use_falcon = common::GlobalInfo::Instance()->use_falcon_labrador();
     for (const auto& m : *members) {
         member_ids.push_back(m->id);
-        keys.emplace_back(m->id, m->pubkey);
+        if (use_falcon) {
+            bls::protobuf::JoinElectInfo join_info;
+            if (prefix_db_->GetNodeVerificationVector(m->id, &join_info) &&
+                    join_info.has_pq_public_key() &&
+                    join_info.pq_public_key().size() == pq::kFalcon512PublicKeySize) {
+                keys.emplace_back(m->id, join_info.pq_public_key());
+            }
+        } else {
+            keys.emplace_back(m->id, m->pubkey);
+        }
     }
 
     // The seed must be identical on every node: the time block's vss random.
@@ -1814,6 +1848,14 @@ void NetworkInit::SendJoinElectTransaction() {
     prefix_db_->GetLocalElectPos(security_->GetAddress(), &pos);
     join_info.set_member_idx(pos);
     join_info.set_public_key(security_->GetPublicKey());
+    if (common::GlobalInfo::Instance()->use_falcon_labrador() && pq_mgr_ != nullptr) {
+        pq::Bytes pq_pk;
+        if (!pq_mgr_->EnsureLocalKey(0, &pq_pk) || pq_pk.size() != pq::kFalcon512PublicKeySize) {
+            SHARDORA_ERROR("falcon_labrador mode: failed to get local slot public key, join elect not sent");
+            return;
+        }
+        join_info.set_pq_public_key(pq_pk);
+    }
     if (common::GlobalInfo::Instance()->network_id() >= network::kConsensusShardEndNetworkId) {
         join_info.set_shard_id(
             common::GlobalInfo::Instance()->network_id() -

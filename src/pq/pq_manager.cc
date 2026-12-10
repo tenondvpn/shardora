@@ -16,6 +16,25 @@ bool PqManager::Load() {
         return false;
     }
 
+    // Reload persisted local slot key (e.g. Falcon-512 key created by genesis or EnsureLocalKey)
+    // before binding to the slot table.
+    if (security_ != nullptr) {
+        std::lock_guard<std::mutex> g(mu_);
+        if (local_secret_.empty()) {
+            uint64_t saved_epoch = 0;
+            Bytes saved_secret;
+            if (prefix_db_->GetPqSecretKey(security_, sharding_id_, &saved_epoch, &saved_secret) &&
+                    !saved_secret.empty()) {
+                local_epoch_ = saved_epoch;
+                local_secret_ = std::move(saved_secret);
+                local_public_.clear();
+                if (backend_ != nullptr) {
+                    backend_->MakePublic(local_secret_, &local_public_);
+                }
+            }
+        }
+    }
+
     std::string data;
     if (!prefix_db_->GetPqSlotTable(sharding_id_, &data)) {
         return false;

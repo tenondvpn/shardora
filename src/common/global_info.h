@@ -157,6 +157,16 @@ public:
         return test_replace_count_;
     }
 
+    const std::string& pq_backend() const {
+        return pq_backend_;
+    }
+
+    bool use_falcon_labrador() const {
+        return pq_backend_ == "falcon_labrador" ||
+               pq_backend_ == "falcon-512" ||
+               pq_backend_ == "falcon-512-labrador";
+    }
+
     uint32_t each_shard_max_members() {
         return each_shard_max_members_;
     }
@@ -309,6 +319,7 @@ private:
     std::string ck_pass_ = "";
     uint32_t each_shard_max_members_ = 1024u;
     uint32_t test_replace_count_ = 0u;
+    std::string pq_backend_ = "mldsa";
     uint32_t sharding_min_nodes_count_ = 2u;
     int32_t join_root_ = common::kJoinRoot;
     uint8_t now_valid_thread_index_ = 0;
