@@ -26,6 +26,8 @@
 #include "protos/transport.pb.h"
 #include "protos/view_block.pb.h"
 #include "security/gmssl/gmssl.h"
+#include <openssl/pem.h>
+#include <openssl/x509.h>
 #include "security/oqs/oqs.h"
 #include "security/ecdsa/ecdsa.h"
 #include "security/ecdsa/secp256k1.h"
@@ -3070,6 +3072,23 @@ void HttpHandler::Run() {
             });
         };
     };
+
+    // Audit TLS certificate algorithm (OpenSSL 3.6 enables TLS 1.3 X25519MLKEM768 by default;
+    // recommend ML-DSA-44 server cert for full post-quantum HTTPS/WS).
+    if (!cert_file_.empty()) {
+        FILE* cfp = fopen(cert_file_.c_str(), "r");
+        if (cfp != nullptr) {
+            X509* x509 = PEM_read_X509(cfp, nullptr, nullptr, nullptr);
+            fclose(cfp);
+            if (x509 != nullptr) {
+                EVP_PKEY* pkey = X509_get0_pubkey(x509);
+                const char* alg = (pkey != nullptr) ? EVP_PKEY_get0_type_name(pkey) : "unknown";
+                SHARDORA_WARN("HTTPS TLS certificate key algorithm: %s (TLS 1.3 PQ KEM X25519MLKEM768 enabled)",
+                    alg != nullptr ? alg : "unknown");
+                X509_free(x509);
+            }
+        }
+    }
 
     uWS::SSLApp({
         .key_file_name  = key_file_.c_str(),

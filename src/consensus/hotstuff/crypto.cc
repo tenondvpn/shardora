@@ -75,6 +75,10 @@ Status Crypto::ReconstructAndVerifyThresSign(
         const std::string& partial_sign_x,
         const std::string& partial_sign_y,
         std::shared_ptr<libff::alt_bn128_G1>& reconstructed_sign) try {
+    if (pq_crypto_ != nullptr || common::GlobalInfo::Instance()->use_falcon_labrador()) {
+        SHARDORA_ERROR("legacy BLS ReconstructAndVerifyThresSign rejected in PQC mode, elect_height: %lu", elect_height);
+        return Status::kBlsVerifyFailed;
+    }
     ADD_DEBUG_PROCESS_TIMESTAMP();
     auto elect_item = GetElectItem(common::GlobalInfo::Instance()->network_id(), elect_height);
     if (!elect_item) {
@@ -195,6 +199,11 @@ Status Crypto::VerifyThresSign(
         uint64_t elect_height, 
         const HashStr &msg_hash,
         const libff::alt_bn128_G1& reconstructed_sign) {
+    if (pq_crypto_ != nullptr || common::GlobalInfo::Instance()->use_falcon_labrador()) {
+        SHARDORA_ERROR("legacy BLS VerifyThresSign rejected in PQC mode, sharding_id: %u, elect_height: %lu",
+            sharding_id, elect_height);
+        return Status::kBlsVerifyFailed;
+    }
     auto b = common::TimeUtils::TimestampMs();
     defer({
         auto e = common::TimeUtils::TimestampMs();
@@ -303,29 +312,9 @@ Status Crypto::VerifyTC(
         return PqVerifyQC(tc);
     }
 
-    libff::alt_bn128_G1 bls_sign;
-    try {
-        bls_sign.X = libff::alt_bn128_Fq(tc.sign_x().c_str());
-        bls_sign.Y = libff::alt_bn128_Fq(tc.sign_y().c_str());
-        bls_sign.Z = libff::alt_bn128_Fq::one();
-    } catch (std::exception& e) {
-        //assert(false);
-        return Status::kError;
-    }
-
-    auto msg_hash = GetTCMsgHash(tc);
-    Status s = VerifyThresSign(
-        sharding_id, 
-        tc.elect_height(), 
-        msg_hash, 
-        bls_sign);
-    if (s != Status::kSuccess) {
-        SHARDORA_ERROR("Verify qc is error sharding id: %u, elect height: %lu, msg hash: %s",
-            sharding_id, tc.elect_height(), common::Encode::HexEncode(msg_hash).c_str());
-        return s;
-    }
-    
-    return Status::kSuccess;
+    SHARDORA_ERROR("tc without pq proof rejected, sharding_id: %u, elect height: %lu",
+        sharding_id, tc.elect_height());
+    return Status::kBlsVerifyFailed;
 }
 
 Status Crypto::SignMessage(transport::MessagePtr& msg_ptr) {

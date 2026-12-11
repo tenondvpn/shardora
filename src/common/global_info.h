@@ -161,6 +161,10 @@ public:
         return test_force_rotate_;
     }
 
+    bool pqc_only_tx() const {
+        return pqc_only_tx_;
+    }
+
     const std::string& pq_backend() const {
         return pq_backend_;
     }
@@ -324,6 +328,7 @@ private:
     uint32_t each_shard_max_members_ = 1024u;
     uint32_t test_replace_count_ = 0u;
     bool test_force_rotate_ = false;
+    bool pqc_only_tx_ = false;
     std::string pq_backend_ = "mldsa";
     uint32_t sharding_min_nodes_count_ = 2u;
     int32_t join_root_ = common::kJoinRoot;

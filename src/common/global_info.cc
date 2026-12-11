@@ -82,6 +82,11 @@ int GlobalInfo::Init(const common::Config& config) {
     uint32_t force_rotate_cfg = 0u;
     config.Get("shardora", "test_force_rotate", force_rotate_cfg);
     test_force_rotate_ = (force_rotate_cfg != 0u);
+    pqc_only_tx_ = use_falcon_labrador();
+    uint32_t pqc_only_tx_cfg = pqc_only_tx_ ? 1u : 0u;
+    if (config.Get("shardora", "pqc_only_tx", pqc_only_tx_cfg)) {
+        pqc_only_tx_ = (pqc_only_tx_cfg != 0u);
+    }
     config.Get("shardora", "pq_backend", pq_backend_);
     config.Get("shardora", "join_root", join_root_);
     std::string str_contry;

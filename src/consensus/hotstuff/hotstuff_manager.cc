@@ -213,6 +213,12 @@ Status HotstuffManager::VerifyViewBlockWithCommitQC(const view_block::protobuf::
         return st;
     }
 
+    if (common::GlobalInfo::Instance()->use_falcon_labrador()) {
+        SHARDORA_ERROR("synced view block without pq_suite rejected in PQC mode, %u_%u_%lu",
+            vblock.qc().network_id(), vblock.qc().pool_index(), vblock.block_info().height());
+        return Status::kBlsVerifyFailed;
+    }
+
     libff::alt_bn128_G1 sign = libff::alt_bn128_G1::zero();
     try {
         if (vblock.qc().sign_x() != "") {
@@ -557,20 +563,31 @@ void HotstuffManager::PopPoolsMessage() {
             }
             
             if (tx_ptr != nullptr) {
+                const bool pqc_only = common::GlobalInfo::Instance()->pqc_only_tx();
                 // ETH-format tx: signature already verified in http_handler.cc
                 // during RLP decoding and signature recovery. Skip verification here.
                 if (tx_ptr->tx_info->has_eth_raw_tx() && !tx_ptr->tx_info->eth_raw_tx().empty()) {
-                    pools_mgr_->BackupConsensusAddTxs(msg_ptr, address_info->pool_index(), tx_ptr);
-                } else if (tx_ptr->tx_info->pubkey().size() == 64u) {
-                    security::GmSsl gmssl;
-                    if (gmssl.Verify(
-                            tx_hash,
-                            tx_ptr->tx_info->pubkey(),
-                            tx_ptr->tx_info->sign()) != security::kSecuritySuccess) {
-                        SHARDORA_WARN("GmSsl verify failed in PopPoolsMessage, addr=%s",
+                    if (pqc_only) {
+                        SHARDORA_WARN("PQC-only mode: rejected legacy ETH/ECDSA tx, addr=%s",
                             common::Encode::HexEncode(address_info->addr()).c_str());
                     } else {
                         pools_mgr_->BackupConsensusAddTxs(msg_ptr, address_info->pool_index(), tx_ptr);
+                    }
+                } else if (tx_ptr->tx_info->pubkey().size() == 64u) {
+                    if (pqc_only) {
+                        SHARDORA_WARN("PQC-only mode: rejected legacy GmSsl/SM2 tx, addr=%s",
+                            common::Encode::HexEncode(address_info->addr()).c_str());
+                    } else {
+                        security::GmSsl gmssl;
+                        if (gmssl.Verify(
+                                tx_hash,
+                                tx_ptr->tx_info->pubkey(),
+                                tx_ptr->tx_info->sign()) != security::kSecuritySuccess) {
+                            SHARDORA_WARN("GmSsl verify failed in PopPoolsMessage, addr=%s",
+                                common::Encode::HexEncode(address_info->addr()).c_str());
+                        } else {
+                            pools_mgr_->BackupConsensusAddTxs(msg_ptr, address_info->pool_index(), tx_ptr);
+                        }
                     }
                 } else if (tx_ptr->tx_info->pubkey().size() > 128u) {
                     security::Oqs oqs;
@@ -584,7 +601,11 @@ void HotstuffManager::PopPoolsMessage() {
                         pools_mgr_->BackupConsensusAddTxs(msg_ptr, address_info->pool_index(), tx_ptr);
                     }
                 } else {
-                    if (security_ptr_->Verify(
+                    if (pqc_only) {
+                        SHARDORA_WARN("PQC-only mode: rejected legacy ECDSA tx, addr=%s, pk_len=%zu",
+                            common::Encode::HexEncode(address_info->addr()).c_str(),
+                            tx_ptr->tx_info->pubkey().size());
+                    } else if (security_ptr_->Verify(
                             tx_hash,
                             tx_ptr->tx_info->pubkey(),
                             tx_ptr->tx_info->sign()) != security::kSecuritySuccess) {
