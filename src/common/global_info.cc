@@ -79,6 +79,9 @@ int GlobalInfo::Init(const common::Config& config) {
     config.Get("shardora", "for_explorer", for_explorer_);
     config.Get("shardora", "each_shard_max_members", each_shard_max_members_);
     config.Get("shardora", "test_replace_count", test_replace_count_);
+    uint32_t force_rotate_cfg = 0u;
+    config.Get("shardora", "test_force_rotate", force_rotate_cfg);
+    test_force_rotate_ = (force_rotate_cfg != 0u);
     config.Get("shardora", "pq_backend", pq_backend_);
     config.Get("shardora", "join_root", join_root_);
     std::string str_contry;

@@ -2,6 +2,42 @@
 #include <stdalign.h>
 #include <stdio.h>
 #include <x86intrin.h>
+#ifndef __AVX512VBMI__
+static inline __m512i fl_compat_permutexvar_epi8(__m512i idx, __m512i a) {
+    uint8_t av[64], iv[64], ov[64];
+    _mm512_storeu_si512((__m512i*)av, a);
+    _mm512_storeu_si512((__m512i*)iv, idx);
+    for (int k = 0; k < 64; ++k) {
+        ov[k] = av[iv[k] & 63];
+    }
+    return _mm512_loadu_si512((const __m512i*)ov);
+}
+#undef _mm512_permutexvar_epi8
+#define _mm512_permutexvar_epi8(idx, a) fl_compat_permutexvar_epi8((idx), (a))
+#endif
+#ifndef __AVX512VNNI__
+static inline __m512i fl_compat_dpwssd_epi32(__m512i src, __m512i a, __m512i b) {
+    return _mm512_add_epi32(src, _mm512_madd_epi16(a, b));
+}
+#undef _mm512_dpwssd_epi32
+#define _mm512_dpwssd_epi32(src, a, b) fl_compat_dpwssd_epi32((src), (a), (b))
+#endif
+#ifndef __AVX512VBMI2__
+static inline void fl_compat_mask_compressstoreu_epi16(void *dst, __mmask32 mask, __m512i a) {
+    int16_t av[32];
+    int16_t *out = (int16_t *)dst;
+    _mm512_storeu_si512((__m512i*)av, a);
+    uint32_t m = (uint32_t)mask;
+    int idx = 0;
+    for (int k = 0; k < 32; ++k) {
+        if ((m >> k) & 1u) {
+            out[idx++] = av[k];
+        }
+    }
+}
+#undef _mm512_mask_compressstoreu_epi16
+#define _mm512_mask_compressstoreu_epi16(dst, m, a) fl_compat_mask_compressstoreu_epi16((dst), (m), (a))
+#endif
 #include <math.h>
 #include <complex.h>
 #include "aesctr.h"

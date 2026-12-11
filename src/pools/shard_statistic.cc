@@ -627,6 +627,28 @@ int ShardStatistic::StatisticWithHeights(
         return kPoolsError;
     }
 
+    if (common::GlobalInfo::Instance()->test_force_rotate() &&
+            piter->second.find(common::kImmutablePoolSize) != piter->second.end()) {
+        for (uint32_t i = 0; i < common::kInvalidPoolIndex; ++i) {
+            uint64_t cur_h = (pools_consensus_blocks_[i] != nullptr)
+                ? pools_consensus_blocks_[i]->latest_consensus_height_
+                : 0lu;
+            if (iter->second.find(i) == iter->second.end()) {
+                StatisticInfoItem item;
+                item.statistic_min_height = cur_h;
+                item.statistic_max_height = cur_h;
+                iter->second[i] = item;
+            } else if (iter->second[i].statistic_max_height < iter->second[i].statistic_min_height) {
+                iter->second[i].statistic_max_height = (std::max)(cur_h, iter->second[i].statistic_min_height);
+            }
+            if (piter->second.find(i) == piter->second.end()) {
+                StatisticInfoItem item;
+                item.statistic_min_height = cur_h;
+                piter->second[i] = item;
+            }
+        }
+    }
+
     if (piter->second.size() != common::kInvalidPoolIndex ||
             iter->second.size() != common::kInvalidPoolIndex) {
         std::string invalid_pools = "";
@@ -927,6 +949,9 @@ void ShardStatistic::addPrepareMembers2JoinStastics(
             join_elect_node->set_elect_pos(0);
             join_elect_node->set_stoke(stoke);
             join_elect_node->set_shard(shard);
+            if (!(*prepare_members)[i]->pq_pubkey.empty()) {
+                join_elect_node->set_pq_public_key((*prepare_members)[i]->pq_pubkey);
+            }
             SHARDORA_DEBUG("add node to election prepare member: %s, %s, stoke: %lu, shard: %u, elect pos: %d",
                       common::Encode::HexEncode((*prepare_members)[i]->pubkey).c_str(),
                       common::Encode::HexEncode(secptr_->GetAddressWithPublicKey((*prepare_members)[i]->pubkey)).c_str(),
@@ -1025,6 +1050,14 @@ void ShardStatistic::addNewNode2JoinStatics(
         join_elect_node->set_stoke(stoke);
         join_elect_node->set_shard(shard_id);
         join_elect_node->set_elect_pos(0);
+        if (prefix_db_ != nullptr) {
+            bls::protobuf::JoinElectInfo jinfo;
+            if (prefix_db_->GetNodeVerificationVector(node_id, &jinfo) &&
+                    jinfo.has_pq_public_key() &&
+                    !jinfo.pq_public_key().empty()) {
+                join_elect_node->set_pq_public_key(jinfo.pq_public_key());
+            }
+        }
         SHARDORA_DEBUG("add node to election new member: %s, %s, stoke: %lu, shard: %u, elect pos: %d",
                   common::Encode::HexEncode(pubkey).c_str(),
                   common::Encode::HexEncode(secptr_->GetAddressWithPublicKey(pubkey)).c_str(),

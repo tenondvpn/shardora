@@ -2499,7 +2499,10 @@ void ViewBlockChain::OnTimeBlock(
     }
 
     if (latest_time_block_height > 1) {
-        AddPoolStatisticTag(latest_time_block_height, timeblock_addr_nonce);
+        if (!common::GlobalInfo::Instance()->test_force_rotate() ||
+                pool_index_ == common::kImmutablePoolSize) {
+            AddPoolStatisticTag(latest_time_block_height, timeblock_addr_nonce);
+        }
     }
 }
 

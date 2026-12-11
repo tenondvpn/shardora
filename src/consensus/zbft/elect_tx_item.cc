@@ -438,7 +438,10 @@ void ElectTxItem::JoinNewNodes2ElectNodes(
     // Calculate the number of newly added nodes
     // If the maximum number of nodes is not reached, the newly added nodes are 10% of the current number of nodes
     uint32_t join_count = 0;
-    const uint32_t test_replace = common::GlobalInfo::Instance()->test_replace_count();
+    const bool force_rotate = common::GlobalInfo::Instance()->test_force_rotate();
+    const uint32_t test_replace = force_rotate
+        ? (std::max)(1u, common::GlobalInfo::Instance()->test_replace_count())
+        : common::GlobalInfo::Instance()->test_replace_count();
     if (test_replace > 0) {
         // Test switch: keep committee size fixed by only filling slots freed by CheckWeedout.
         uint32_t null_slots = 0;
@@ -993,15 +996,38 @@ int ElectTxItem::CreateNewElect(
         block::protobuf::BlockTx &block_tx) {
     auto& elect_block = *elect_block_;
     const bool use_falcon = common::GlobalInfo::Instance()->use_falcon_labrador();
-    auto attach_pq_pk = [&](elect::protobuf::member* in_member, const std::string& addr) {
-        if (!use_falcon || prefix_db_ == nullptr) {
+    auto attach_pq_pk = [&](elect::protobuf::member* in_member,
+                            const std::string& pubkey,
+                            const std::string& addr) {
+        if (!use_falcon) {
             return;
         }
-        bls::protobuf::JoinElectInfo join_info;
-        if (prefix_db_->GetNodeVerificationVector(addr, &join_info) &&
-                join_info.has_pq_public_key() &&
-                join_info.pq_public_key().size() == pq::kFalcon512PublicKeySize) {
-            in_member->set_pq_public_key(join_info.pq_public_key());
+        // 1. Prefer pq_public_key carried in ElectStatistic::join_elect_nodes (cross-shard candidates)
+        for (int32_t j = 0; j < elect_statistic_.join_elect_nodes_size(); ++j) {
+            const auto& jn = elect_statistic_.join_elect_nodes(j);
+            if (jn.pubkey() == pubkey && jn.has_pq_public_key() &&
+                    jn.pq_public_key().size() == pq::kFalcon512PublicKeySize) {
+                in_member->set_pq_public_key(jn.pq_public_key());
+                return;
+            }
+        }
+        // 2. Carry forward pq_pubkey from previous active committee members
+        if (elect_members_ != nullptr) {
+            for (const auto& m : *elect_members_) {
+                if (m->pubkey == pubkey && m->pq_pubkey.size() == pq::kFalcon512PublicKeySize) {
+                    in_member->set_pq_public_key(m->pq_pubkey);
+                    return;
+                }
+            }
+        }
+        // 3. Fallback to local PrefixDb (genesis / same-shard members)
+        if (prefix_db_ != nullptr) {
+            bls::protobuf::JoinElectInfo join_info;
+            if (prefix_db_->GetNodeVerificationVector(addr, &join_info) &&
+                    join_info.has_pq_public_key() &&
+                    join_info.pq_public_key().size() == pq::kFalcon512PublicKeySize) {
+                in_member->set_pq_public_key(join_info.pq_public_key());
+            }
         }
     };
 
@@ -1015,7 +1041,7 @@ int ElectTxItem::CreateNewElect(
             in->set_pubkey((*elect_members_)[i]->pubkey);
             in->set_pool_idx_mod_num(-1);
             in->set_mining_amount(0);
-            attach_pq_pk(in, (*elect_members_)[i]->id);
+            attach_pq_pk(in, (*elect_members_)[i]->pubkey, (*elect_members_)[i]->id);
             SHARDORA_DEBUG("elect_nodes[i] == nullptr: %s, i: %d, id: %s, member size: %d, "
                 "pool_idx_mod_num: %d, mining_amount: %lu",
                 common::Encode::HexEncode((*elect_members_)[i]->pubkey).c_str(), 
@@ -1031,7 +1057,7 @@ int ElectTxItem::CreateNewElect(
             in->set_mining_amount(elect_nodes[i]->mining_token);
             in->set_fts_value(elect_nodes[i]->fts_value);
             auto member_id = sec_ptr_->GetAddressWithPublicKey(elect_nodes[i]->pubkey);
-            attach_pq_pk(in, member_id);
+            attach_pq_pk(in, elect_nodes[i]->pubkey, member_id);
             SHARDORA_DEBUG("elect_nodes[i] != nullptr: %s, i: %d, id: %s, member size: %d, "
                 "pool_idx_mod_num: %d, mining_amount: %lu",
                 common::Encode::HexEncode(elect_nodes[i]->pubkey).c_str(), 
@@ -1083,13 +1109,46 @@ int ElectTxItem::CheckWeedout(
     }
 
     uint32_t weed_out_count = statistic_item.tx_count_size() * kFtsWeedoutDividRate / 100; // 10% of the old committee will be eliminated
-    const uint32_t test_replace = common::GlobalInfo::Instance()->test_replace_count();
+    const bool force_rotate = common::GlobalInfo::Instance()->test_force_rotate();
+    const uint32_t test_replace = force_rotate
+        ? (std::max)(1u, common::GlobalInfo::Instance()->test_replace_count())
+        : common::GlobalInfo::Instance()->test_replace_count();
     if (test_replace > 0) {
         // Test switch: replace a fixed number of old members, never more than a third of the committee.
         weed_out_count = (std::min)(test_replace, (uint32_t)statistic_item.tx_count_size() / 3);
         if (weed_out_count == 0 && statistic_item.tx_count_size() > 1) {
             weed_out_count = 1;
         }
+    }
+
+    if (force_rotate && weed_out_count > 0 && members->size() > 1) {
+        // Deterministic round-robin elimination under test_force_rotate tag so every round
+        // rotates a different active member out and admits a waiting candidate.
+        uint32_t victim_idx = static_cast<uint32_t>(elect_statistic_.statistic_height() % members->size());
+        *min_area_weight = 1;
+        *min_tx_count = 0;
+        for (uint32_t i = 0; i < members->size(); ++i) {
+            if (i == victim_idx) {
+                elect_nodes[i] = nullptr;
+                SHARDORA_WARN("[TEST_FORCE_ROTATE] shard=%u stat_h=%lu weedout slot=%u id=%s",
+                    elect_statistic_.sharding_id(),
+                    elect_statistic_.statistic_height(),
+                    i,
+                    common::Encode::HexEncode(sec_ptr_->GetAddressWithPublicKey((*members)[i]->pubkey)).c_str());
+                continue;
+            }
+            auto node = std::make_shared<ElectNodeInfo>();
+            node->pubkey = (*members)[i]->pubkey;
+            node->index = i;
+            node->stoke = (i < (uint32_t)statistic_item.stokes_size()) ? statistic_item.stokes(i) : 0;
+            node->tx_count = (i < (uint32_t)statistic_item.tx_count_size()) ? statistic_item.tx_count(i) : 0;
+            node->gas_sum = (i < (uint32_t)statistic_item.gas_sum_size()) ? statistic_item.gas_sum(i) : 0;
+            node->credit = (i < (uint32_t)statistic_item.credit_size()) ? statistic_item.credit(i) : 0;
+            node->consensus_gap = (i < (uint32_t)statistic_item.consensus_gap_size()) ? statistic_item.consensus_gap(i) : 0;
+            node->area_weight = 100;
+            elect_nodes[i] = node;
+        }
+        return kConsensusSuccess;
     }
 
     uint32_t direct_weed_out_count = weed_out_count / 2;

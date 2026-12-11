@@ -6,6 +6,34 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <immintrin.h>
+#ifndef __VAES__
+static inline __m512i fl_compat_aesenc_epi128(__m512i a, __m512i k) {
+    __m128i a0 = _mm_aesenc_si128(_mm512_extracti32x4_epi32(a, 0), _mm512_extracti32x4_epi32(k, 0));
+    __m128i a1 = _mm_aesenc_si128(_mm512_extracti32x4_epi32(a, 1), _mm512_extracti32x4_epi32(k, 1));
+    __m128i a2 = _mm_aesenc_si128(_mm512_extracti32x4_epi32(a, 2), _mm512_extracti32x4_epi32(k, 2));
+    __m128i a3 = _mm_aesenc_si128(_mm512_extracti32x4_epi32(a, 3), _mm512_extracti32x4_epi32(k, 3));
+    __m512i r = _mm512_castsi128_si512(a0);
+    r = _mm512_inserti32x4(r, a1, 1);
+    r = _mm512_inserti32x4(r, a2, 2);
+    r = _mm512_inserti32x4(r, a3, 3);
+    return r;
+}
+static inline __m512i fl_compat_aesenclast_epi128(__m512i a, __m512i k) {
+    __m128i a0 = _mm_aesenclast_si128(_mm512_extracti32x4_epi32(a, 0), _mm512_extracti32x4_epi32(k, 0));
+    __m128i a1 = _mm_aesenclast_si128(_mm512_extracti32x4_epi32(a, 1), _mm512_extracti32x4_epi32(k, 1));
+    __m128i a2 = _mm_aesenclast_si128(_mm512_extracti32x4_epi32(a, 2), _mm512_extracti32x4_epi32(k, 2));
+    __m128i a3 = _mm_aesenclast_si128(_mm512_extracti32x4_epi32(a, 3), _mm512_extracti32x4_epi32(k, 3));
+    __m512i r = _mm512_castsi128_si512(a0);
+    r = _mm512_inserti32x4(r, a1, 1);
+    r = _mm512_inserti32x4(r, a2, 2);
+    r = _mm512_inserti32x4(r, a3, 3);
+    return r;
+}
+#undef _mm512_aesenc_epi128
+#define _mm512_aesenc_epi128(a, k) fl_compat_aesenc_epi128((a), (k))
+#undef _mm512_aesenclast_epi128
+#define _mm512_aesenclast_epi128(a, k) fl_compat_aesenclast_epi128((a), (k))
+#endif
 #include "aesctr.h"
 
 static inline void vaesni_encrypt8(uint8_t out[512], __m128i *n, const __m128i *rkeys, int rounds)
